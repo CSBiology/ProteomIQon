@@ -49,7 +49,7 @@ module console1 =
                 | Some _ -> invalidArg "-c" "Must be positive."
                 | None -> 1
             logger.Trace (sprintf "Program is running on %i cores" c)
-            // 0 means: derive the ceiling from the heaviest precursor of every run
+            // 0 means: derive the ceiling from the heaviest precursor of the run
             let maxFragmentMass =
                 match results.TryGetResult Max_Fragment_Mass with
                 | Some m when Double.IsFinite m && m > 0. -> m
@@ -72,8 +72,8 @@ module console1 =
                 logger.Trace "Loading the peptide table: finished."
                 logger.Trace (sprintf "Scoring %s" files.[0])
                 match mobilityMergePpm with
-                | Some ppm -> scoreRunsWithMobilityTolerance ppm p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files
-                | None -> scoreRuns p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files
+                | Some ppm -> scoreRunWithMobilityTolerance ppm p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files.[0]
+                | None -> scoreRun p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files.[0]
             else
                 // every file is searched by a process of its own with the arguments of this call
                 let others =

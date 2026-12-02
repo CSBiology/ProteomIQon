@@ -201,16 +201,16 @@ let sliceTests =
             for ceiling in [ 150.; 300.; 500.; 5000. ] do
                 let boundaries = sliceBoundaries table 3 0.01 ceiling
                 for s in 0 .. 2 do
-                    let index = buildFragmentIndex table 0.01 ceiling 2 boundaries.[s] boundaries.[s + 1] ignore
+                    let index = buildFragmentIndex table 0.01 ceiling boundaries.[s] boundaries.[s + 1] ignore
                     Expect.equal index.EntryCount (int64 (admitted 0.01 ceiling boundaries.[s] boundaries.[s + 1])) "same rule"
         testCase "one index and the union of the slices hold the same entries" <| fun _ ->
             let entriesOf (index: FragmentIndex) =
                 [ for bin in 0 .. index.BinCount - 1 do
                     for i in 0 .. index.BinLength.[bin] - 1 do
                         yield bin, index.Chunks.[index.BinChunk.[bin]].[index.BinLocal.[bin] + i] ]
-            let whole = buildFragmentIndex table 0.01 400. 1 0 table.Count ignore |> entriesOf
+            let whole = buildFragmentIndex table 0.01 400. 0 table.Count ignore |> entriesOf
             let boundaries = sliceBoundaries table 4 0.01 400.
-            let parts = [ for s in 0 .. 3 do yield! buildFragmentIndex table 0.01 400. 3 boundaries.[s] boundaries.[s + 1] ignore |> entriesOf ]
+            let parts = [ for s in 0 .. 3 do yield! buildFragmentIndex table 0.01 400. boundaries.[s] boundaries.[s + 1] ignore |> entriesOf ]
             Expect.equal (List.sort parts) (List.sort whole) "same entries"
     ]
 
