@@ -6,6 +6,7 @@ open CLIArgumentParsing
 open Argu
 open PSMStatistics
 open System.Reflection
+open ProteomIQon.Core
 open ProteomIQon.Core.InputPaths
 
 module console1 =
@@ -56,14 +57,16 @@ module console1 =
             logger.Info (sprintf "multiple files")
             logger.Trace (sprintf "Processing multiple files: %A" files)
             logger.Trace (sprintf "Program is running on %i cores" c)
-            files 
-            |> FSharpAux.PSeq.map (psmStats dc p o dbConnection) 
-            |> FSharpAux.PSeq.withDegreeOfParallelism c
-            |> Array.ofSeq
-            |> ignore
+            // every file is scored by a process of its own, which leaves the isotope patterns to this process
+            let others =
+                results.GetAllResults()
+                |> List.filter (function PSMs _ | Parallelism_Level _ -> false | _ -> true)
+            files
+            |> Array.map (fun file -> file, parser.PrintCommandLineArguments (PSMs [file] :: Scoring_Only :: others))
+            |> FileParallelism.runFiles c
         let labelled = p.StoreIsotopePatterns && not (SearchDB.getSDBParamsByCn dbConnection).IsotopicMod.IsEmpty
         dbConnection.Dispose()
-        if p.StoreIsotopePatterns then
+        if p.StoreIsotopePatterns && not (results.Contains Scoring_Only) then
             // The ions of all files, each once; with isotopic modifications both global modifications are stored, so the global modification does not distinguish ions.
             let ions =
                 files

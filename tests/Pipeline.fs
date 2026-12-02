@@ -927,6 +927,7 @@ let pipelineTests =
             let psmStatsExe = toolDll "PSMStatistics"
             runDotNet (sprintf "%s -i %s -o %s -p %s -d %s -c 2" psmStatsExe inDirectory outDirectory (relToDirectory "../../../data/PSMStatistics/in/pSMStatisticsParamsFixed.json") db) baseDir
             let stored, computed, requests = isotopePatternCounts db (Path.Combine(outDirectory, "a.qpsm"))
+            let qpsmsEqual = fileBytes (Path.Combine(outDirectory, "a.qpsm")) = fileBytes (Path.Combine(outDirectory, "b.qpsm"))
             let rows =
                 use cn = new SQLiteConnection(sprintf "Data Source=%s;Version=3" db)
                 cn.Open()
@@ -937,6 +938,7 @@ let pipelineTests =
             Expect.isGreaterThan requests 0 "the .qpsm holds ions"
             Expect.equal (stored, computed) (requests, 0) "the data base holds the patterns of the ions"
             Expect.equal rows requests "each pattern is stored once"
+            Expect.isTrue qpsmsEqual "the two copies of the input give the same .qpsm"
 
         // sequenced, as the tools lock the data bases they read and the runs compare the CPU bound tools
         isotopePatternEquivalenceCase "PSMBasedQuantificationIsotopePatterns" "PSMBasedQuantification" "PSMBasedQuantification" "QuantificationParams.json" secondDerivativeParams true |> testSequenced

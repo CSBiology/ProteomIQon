@@ -1,5 +1,6 @@
 #### Unreleased
 * Update BioFSharp.Mz to 0.2.4
+* Score every input file in its own process, at most -c at a time, and store the isotope patterns of all files once at the end. When a file fails, the other files are still scored and the tool exits with an error without storing the isotope patterns
 
 #### 0.1.0 - Monday, November 16, 2026
 * Add the parameter StoreIsotopePatterns (default true): after all files are scored, the isotope patterns of the ions in the .qpsm files (both global modifications if the peptide data base has isotopic modifications) are added to the table IsotopePattern of the peptide data base (-d). The quantification tools read them instead of computing them. A data base that cannot be written gives a warning. The file given with -d changes, so on a network file system with unreliable locking run one process at a time or set the parameter to false

@@ -16,6 +16,7 @@ module CLIArgumentParsing =
         | [<Mandatory>] [<AltCommandLine("-p")>] ParamFile of path:string
         | [<Unique>]    [<AltCommandLine("-dc")>] DiagnosticCharts 
         | [<Unique>]    [<AltCommandLine("-c")>] Parallelism_Level of level:int
+        | [<Unique>] [<Hidden>] Scoring_Only
         | [<Unique>]    [<AltCommandLine("-l")>] Log_Level of level:int
         | [<Unique>]    [<AltCommandLine("-v")>] Verbosity_Level of level:int
     with
@@ -27,6 +28,7 @@ module CLIArgumentParsing =
                 | OutputDirectory  _    -> "Specify the output directory."
                 | ParamFile _           -> "Specify parameter file for computation of psm statistics."
                 | DiagnosticCharts _    -> "Set to save diagnostic charts to the output directory."
-                | Parallelism_Level _   -> "Set the number of cores the program can use: several .psm files are processed in parallel, and the isotope patterns are stored in at most this many parts."
+                | Parallelism_Level _   -> "Number of .psm files scored at the same time, each in its own process. The isotope patterns are stored in at most this many parts."
+                | Scoring_Only          -> "Score the files without storing the isotope patterns. The calling process stores them."
                 | Log_Level _           -> "Set the log level."
                 | Verbosity_Level _     -> "Set the verbosity level."
