@@ -24,6 +24,8 @@ module Logging =
         let layoutFile = new Layouts.SimpleLayout ("${longdate} ${logger} ${level:uppercase=true} ${message} ${exception}")
         fileTarget.FileName <- fileName
         fileTarget.Layout <- layoutFile
+        // tool processes started by a parent write the same tool log, the default appender loses lines then
+        fileTarget.KeepFileOpen <- true
 
         config.AddTarget(consoleTarget)
         config.AddTarget(fileTarget)
