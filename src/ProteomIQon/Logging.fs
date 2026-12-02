@@ -46,3 +46,11 @@ module Logging =
         let logger = LogManager.GetLogger(loggerName)
 
         logger
+
+    /// Runs work. An exception from it goes to the log file and then ends the tool.
+    let traceFailure (logger: Logger) (work: unit -> 'a) : 'a =
+        try
+            work ()
+        with ex ->
+            logger.Trace (sprintf "%O" ex)
+            reraise ()

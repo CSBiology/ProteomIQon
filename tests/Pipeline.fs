@@ -813,6 +813,8 @@ let pipelineTests =
                     runDotNetResult (sprintf "%s -i %s %s %s -o %s -p %s -d %s -c 1 -s 2 -k" (toolDll "PeptideSpectrumMatchingTIMs") broken (Path.Combine(folder, "a.mzlite")) (Path.Combine(folder, "b.mzlite")) outDirectory psmParams db) baseDir
                 Expect.notEqual exitCode 0 "a broken file gives a non-zero exit code"
                 Expect.stringContains output "c.mzlite" "the error names the broken file"
+                let log = File.ReadAllText (Path.Combine(outDirectory, "PeptideSpectrumMatchingTIMs_log.txt"))
+                Expect.stringContains log "SQL logic error" "the log file holds the exception of the broken file"
                 for run in [ "a"; "b" ] do
                     Expect.isTrue
                         (tsvFilesEqual 1e-6

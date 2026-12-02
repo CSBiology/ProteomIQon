@@ -199,7 +199,7 @@ module Core =
                 |> Async.RunSynchronously
                 |> Array.choose id
             if failed.Length > 0 then
-                failwithf "%i of %i files failed, their errors are printed above: %s" failed.Length children.Length (String.Join(", ", failed))
+                failwithf "%i of %i files failed, their errors are in the log file of the tool: %s" failed.Length children.Length (String.Join(", ", failed))
 #endif
 
     /// The header of a tab separated file that is read with a row record.
