@@ -93,28 +93,20 @@ module console1 =
                 else
                     failwith "-i, -ii and -iv have to be either files or directories."
             logger.Info (sprintf "%i runs, running on %i cores" runs.Length c)
-            let failed =
-                runs
-                |> FSharpAux.PSeq.map (fun (mzFile, quantFile, alignFile) ->
-                    try
-                        quantifyPeptides dc processParams o d mzFile quantFile alignFile
-                        None
-                    with
-                    | ex ->
-                        logger.Error (sprintf "%s failed: %s" mzFile ex.Message)
-                        logger.Trace (sprintf "%O" ex)
-                        Some mzFile
-                    )
-                |> FSharpAux.PSeq.withDegreeOfParallelism c
-                |> Array.ofSeq
-                |> Array.choose id
-            if failed.Length > 0 then
-                logger.Error (sprintf "%i of %i runs failed." failed.Length runs.Length)
-                NLog.LogManager.Flush()
-                1
+            if runs.Length = 1 then
+                let mzFile, quantFile, alignFile = runs.[0]
+                quantifyPeptides dc processParams o d mzFile quantFile alignFile
             else
-                logger.Info "Done"
-                0
+                // every run is quantified by a process of its own
+                let others =
+                    results.GetAllResults()
+                    |> List.filter (function InstrumentOutput _ | AlignedPeptides _ | QuantifiedPeptides _ | MatchFiles | Parallelism_Level _ -> false | _ -> true)
+                runs
+                |> Array.map (fun (mzFile, quantFile, alignFile) ->
+                    mzFile, parser.PrintCommandLineArguments (InstrumentOutput mzFile :: AlignedPeptides alignFile :: QuantifiedPeptides quantFile :: others))
+                |> Core.FileParallelism.runFiles c
+            logger.Info "Done"
+            0
         with
         | ex ->
             let ex = match ex with | :? AggregateException as agg when agg.InnerExceptions.Count = 1 -> agg.InnerExceptions.[0] | _ -> ex

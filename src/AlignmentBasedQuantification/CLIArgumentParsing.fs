@@ -29,6 +29,6 @@ module CLIArgumentParsing =
                 | ParamFile _           -> "Specify the AlignmentBasedQuantification parameter file."
                 | MatchFiles            -> "If this flag is set the files specified by InstrumentOutput, AlignedPeptides and QuantifiedPeptides are matched according to their file name, otherwise they are matched by their position in the input lists."
                 | DiagnosticCharts      -> "Set to save diagnostic charts to the output directory."
-                | Parallelism_Level _   -> "Set the number of cores the programm can use. Parallelization occurs on file level. This flag is only of effect if a input directory (-i) is specified."
+                | Parallelism_Level _   -> "Number of runs quantified at the same time, each in its own process. Default 1."
                 | Log_Level _           -> "Set the log level."
                 | Verbosity_Level _     -> "Set the verbosity level."
