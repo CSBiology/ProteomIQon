@@ -1,3 +1,6 @@
+#### Unreleased
+* Update BioFSharp.Mz to 0.2.4
+
 #### 0.1.0 - Monday, November 16, 2026
 * Update BioFSharp.Mz to 0.2.2
 * Write the .qpsm in the column layout of PSMStatistics: ModelScore is the FragPipe probability, PEPValue is 1 - probability, QValue is the mean PEP of all PSMs with an equal or lower PEP, XtandemScore is the hyperscore, the other scores are NaN. Breaking: the ion mobility, expectation value and hyperscore columns are gone

@@ -1,3 +1,12 @@
+#### Unreleased
+* Update BioFSharp.Mz to 0.2.4
+* Store a peptide without its initiator methionine as a peptide of its own with its own protein link. A sequence has one entry, and a peptide that is internal in one protein and the N-terminus of another without its initiator methionine is linked to both proteins
+* Keep the peptides from MinPepLength to MaxPepLength residues inclusive and apply MaxMass
+* Add the fixed modifications to residues that carry a protein terminal modification. Peptides with an acetylated protein N-terminal cysteine now carry the fixed cysteine modification. They were 57.021 Da too light with carbamidomethylation and could not be identified
+* With the modification aggregation of the protein quantification tools switched on, a peptide and its form without the initiator methionine are two peptides
+* Store the modified forms of every occurrence of a peptide sequence once each, so that the forms of a sequence do not depend on the order of the proteins in the FASTA file
+* Breaking: peptide databases built by earlier versions have to be deleted and rebuilt, and the outputs of the tools that follow depend on the database (they hold its peptide identifiers) and have to be produced again with the rebuilt database
+
 #### 0.1.0 - Monday, November 16, 2026
 * Update BioFSharp.Mz to 0.2.2
 * Update BioFSharp.Mz to 0.2.3

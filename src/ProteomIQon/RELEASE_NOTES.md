@@ -1,6 +1,7 @@
 #### Unreleased
 * Add RatioLFQParams, the parameters of RatioLFQ, and its default parameters: Reference, MinSharedIons, CentreRuns, PairWeighting and ReferenceLevel
 * Add GlobModAggregationResult, a row of the ion table RatioLFQ reads
+* Update BioFSharp.Mz to 0.2.4
 
 #### 0.1.0 - Monday, November 16, 2026
 * Add StoreIsotopePatterns to the PSMStatistics parameters and the default parameters

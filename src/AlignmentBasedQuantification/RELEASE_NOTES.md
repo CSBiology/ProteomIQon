@@ -1,3 +1,6 @@
+#### Unreleased
+* Update BioFSharp.Mz to 0.2.4
+
 #### 0.1.0 - Monday, November 16, 2026
 * Fixed bug when using single file option caused by switched parameterss
 * Read the .align files of QuantBasedAlignment with the local error scale of the predicted scan time, the source run, the source model error and the predicted ion mobility

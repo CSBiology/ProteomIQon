@@ -74,7 +74,7 @@ These inputs are needed to execute the tool:
 From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
 
 ```fsharp
-#r "nuget: BioFSharp.Mz, 0.2.3"
+#r "nuget: BioFSharp.Mz, 0.2.4"
 #r "nuget: Newtonsoft.Json, 13.0.4"
 #r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
 
