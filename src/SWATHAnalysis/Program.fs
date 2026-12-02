@@ -36,15 +36,6 @@ module console1 =
         let p =
             Json.ReadAndDeserialize<Dto.SWATHAnalysisParams> p
             |> Dto.SWATHAnalysisParams.toDomain
-        let dbConnection =
-            if File.Exists d then
-                logger.Trace (sprintf "Database found at given location (%s)" d)
-                SearchDB.getDBConnection d
-            else
-                failwith "The given path to the instrument output is neither a valid file path nor a valid directory path."
-        logger.Trace "Set Index on data base if not present."
-        BioFSharp.Mz.SearchDB.Db.SQLiteQuery.setIndexOnModSequenceAndGlobalMod dbConnection |> ignore
-        logger.Trace "Set Index on data base if not present: finished"
         if File.Exists i then
             logger.Info "single file"
             quantify dc p o (*dbConnection*) i ii

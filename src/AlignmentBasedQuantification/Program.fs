@@ -68,9 +68,6 @@ module console1 =
             for path in [i; ii; iv] do
                 if not (File.Exists path || Directory.Exists path) then
                     failwithf "%s does not exist." path
-            do
-                use dbConnection = SearchDB.getDBConnection d
-                BioFSharp.Mz.SearchDB.Db.SQLiteQuery.setIndexOnModSequenceAndGlobalMod dbConnection |> ignore
             let runs =
                 if File.Exists i then
                     [|i, iv, ii|]

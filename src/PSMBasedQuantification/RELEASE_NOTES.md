@@ -1,5 +1,6 @@
 #### Unreleased
 * Update BioFSharp.Mz to 0.2.4
+* Stop creating the index on the peptide database
 
 #### 0.1.0 - Monday, November 16, 2026
 * Read the isotope patterns of the precursor ions from the table IsotopePattern of the peptide data base where PSMStatistics stored them and compute them otherwise; the results do not change

@@ -44,7 +44,7 @@ These inputs are needed to execute the tool:
   - [AlignmentBasedQuantification](./alignment-based-quantification.md)
   - [ProteinInference](./protein-inference.md)
 
-- When a `<Name>.db` already exists in the output directory and the parameters stored inside it equal the parameter file, the tool reuses that database and only makes sure its index is present.
+- When a `<Name>.db` already exists in the output directory and the parameters stored inside it equal the parameter file, the tool reuses that database as it is.
 
 - The output directory also receives `PeptideDB_log.txt` and `PeptideDB_<Name>_log.txt`.
 

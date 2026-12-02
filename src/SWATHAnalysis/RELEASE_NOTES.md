@@ -3,6 +3,7 @@
 * Update BioFSharp.Mz to 0.2.3
 * Update MzIO to 0.1.8, MzIO.Processing to 0.1.8, MzIO.SQL to 0.1.10 and MzIO.MzML to 0.1.11
 * Update BioFSharp.Mz to 0.2.4
+* Stop creating the index on the peptide database
 
 #### 0.0.6 - Wednesday, September 2, 2026
 * Update to .NET 10

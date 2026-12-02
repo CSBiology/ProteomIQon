@@ -1,5 +1,6 @@
 #### Unreleased
 * Update BioFSharp.Mz to 0.2.4
+* Stop creating the index on the peptide database
 
 #### 0.1.0 - Monday, November 16, 2026
 * Fixed bug when using single file option caused by switched parameterss
