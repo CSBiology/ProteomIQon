@@ -47,39 +47,38 @@ module console1 =
         | Domain.Window.Fixed v when not (v > 0.) -> failwith "IonMobilityWindow Fixed needs a value greater than 0."
         | Domain.Window.Estimate -> failwith "IonMobilityWindow Estimate is only available in AlignmentBasedQuantification; use Fixed."
         | _ -> ()
-        let dbConnection =
-            if File.Exists d then
-                logger.Trace (sprintf "Database found at given location (%s)" d)
-                SearchDB.getDBConnection d
-            else
-                failwith "The given path to the instrument output is neither a valid file path nor a valid directory path."
+        if not (File.Exists d) then
+            failwith "The given path to the instrument output is neither a valid file path nor a valid directory path."
+        logger.Trace (sprintf "Database found at given location (%s)" d)
         let mzfiles = 
             parsePaths MzIO.Reader.getMzLiteMzMLPaths i
             |> Array.ofSeq
         let pepfiles = 
             parsePaths (fun path -> Directory.GetFiles(path,("*.qpsm"))) ii
             |> Array.ofSeq
-        if mzfiles.Length = 1 && pepfiles.Length = 1 then
+        logger.Trace (sprintf "mz files : %A" mzfiles)
+        logger.Trace (sprintf "PEP files : %A" pepfiles)
+        let mzFilesAndPepFiles =
+            if mzfiles.Length = 1 && pepfiles.Length = 1 then
+                [| mzfiles.[0], pepfiles.[0] |]
+            elif mf then
+                mzfiles
+                |> Array.choose (fun mzFilePath ->
+                    match pepfiles  |> Array.tryFind (fun pepFilePath -> (Path.GetFileNameWithoutExtension pepFilePath) = (Path.GetFileNameWithoutExtension mzFilePath)) with
+                    | Some pepFile -> Some(mzFilePath,pepFile)
+                    | None ->
+                        logger.Trace (sprintf "no qpsmFileFor %s" mzFilePath)
+                        None
+                )
+            else
+                Array.zip mzfiles pepfiles
+        if mzFilesAndPepFiles.Length = 1 then
             logger.Info "single file"
-            logger.Trace (sprintf "mz files : %A" mzfiles)
-            logger.Trace (sprintf "PEP files : %A" pepfiles)
-            quantifyPeptides dc z p o dbConnection mzfiles.[0] pepfiles.[0]
+            let mzFile, pepFile = mzFilesAndPepFiles.[0]
+            use dbConnection = SearchDB.getDBConnection d
+            quantifyPeptides dc z p o dbConnection mzFile pepFile
         else
             logger.Info "multiple files"
-            logger.Trace (sprintf "mz files : %A" mzfiles)
-            logger.Trace (sprintf "PEP files : %A" pepfiles)
-            let mzFilesAndPepFiles =
-                if mf then 
-                    mzfiles
-                    |> Array.choose (fun mzFilePath ->
-                        match pepfiles  |> Array.tryFind (fun pepFilePath -> (Path.GetFileNameWithoutExtension pepFilePath) = (Path.GetFileNameWithoutExtension mzFilePath)) with
-                        | Some pepFile -> Some(mzFilePath,pepFile)
-                        | None ->
-                            logger.Trace (sprintf "no qpsmFileFor %s" mzFilePath)
-                            None
-                    )
-                else
-                    Array.zip mzfiles pepfiles
             if mzfiles.Length <> mzFilesAndPepFiles.Length then
                 logger.Info (sprintf "There are %i mzFiles but %i files containing scored PSMs" mzfiles.Length pepfiles.Length)
             let c =
@@ -87,10 +86,13 @@ module console1 =
                 | Some c    -> c
                 | None      -> 1
             logger.Trace (sprintf "Program is running on %i cores" c)
+            // every file is quantified by a process of its own
+            let others =
+                results.GetAllResults()
+                |> List.filter (function InstrumentOutput _ | ScoredPSMs _ | MatchFiles | Parallelism_Level _ -> false | _ -> true)
             mzFilesAndPepFiles
-            |> FSharpAux.PSeq.withDegreeOfParallelism c
-            |> FSharpAux.PSeq.iter (fun (i,ii) -> quantifyPeptides dc z p o dbConnection i ii)
-        dbConnection.Dispose()
-
+            |> Array.map (fun (mzFile, pepFile) ->
+                mzFile, parser.PrintCommandLineArguments (InstrumentOutput [mzFile] :: ScoredPSMs [pepFile] :: others))
+            |> FileParallelism.runFiles c
         logger.Info "Done"
         0

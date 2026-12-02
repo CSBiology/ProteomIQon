@@ -1,6 +1,7 @@
 #### Unreleased
 * Update BioFSharp.Mz to 0.2.4
 * Stop creating the index on the peptide database
+* Quantify every file in its own process, at most -c at a time. When a file fails, the other files are still quantified and the tool exits with an error at the end
 
 #### 0.1.0 - Monday, November 16, 2026
 * Read the isotope patterns of the precursor ions from the table IsotopePattern of the peptide data base where PSMStatistics stored them and compute them otherwise; the results do not change
