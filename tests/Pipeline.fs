@@ -640,6 +640,27 @@ let pipelineTests =
             finally
                 try deleteDirectory folder with _ -> ()
 
+        testCase "PeptideSpectrumMatchingSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PeptideSpectrumMatching/in/Minimal.db"
+            let mzlite = relToDirectory "../../../data/PeptideSpectrumMatching/in/minimal.mzlite"
+            let psmParams = relToDirectory "../../../data/PeptideSpectrumMatching/in/defaultParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzlite, Path.Combine(folder, "a.mzlite"))
+                File.Copy(mzlite, Path.Combine(folder, "b.mzlite"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -o %s -p %s -d %s -c 2" (toolDll "PeptideSpectrumMatching") folder outDirectory psmParams db) baseDir
+                for run in [ "a"; "b" ] do
+                    Expect.isTrue
+                        (tsvFilesEqual 1e-6
+                            (relToDirectory "../../../data/PeptideSpectrumMatching/out/minimalReference.psm")
+                            (Path.Combine(outDirectory, run + ".psm")))
+                        (sprintf "%s.psm is different from the reference" run)
+            finally
+                try deleteDirectory folder with _ -> ()
+
         testCase "PeptideSpectrumMatchingTIMsIonMobility" <| fun _ ->
             let relToDirectory = getRelativePath baseDir
             let db = relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/in/MinimalTIMs.db"

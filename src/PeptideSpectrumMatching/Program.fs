@@ -33,23 +33,19 @@ module console1 =
         let p =
             Json.ReadAndDeserialize<Dto.PeptideSpectrumMatchingParams> p
             |> Dto.PeptideSpectrumMatchingParams.toDomain
-        // The peptide data base is read once for all files.
-        let sdbParams, table =
-            if File.Exists d then
-                logger.Trace (sprintf "Database found at given location (%s)" d)
-                use dbConnection = SearchDB.getDBConnection d
-                let sdbParams = SearchDB.getSDBParamsByCn dbConnection
-                logger.Trace "Reading the peptide table."
-                let table = loadPeptideTable dbConnection
-                logger.Trace (sprintf "Peptide table ready: %i mod sequences." table.ModSequenceID.Length)
-                sdbParams, table
-            else
-                failwith "The given path to the peptide data base is not a valid file path."
+        if not (File.Exists d) then
+            failwith "The given path to the peptide data base is not a valid file path."
+        logger.Trace (sprintf "Database found at given location (%s)" d)
         let files =
             parsePaths MzIO.Reader.getMzLiteMzMLPaths i
             |> Array.ofSeq
         if files.Length = 1 then
             logger.Info (sprintf "single file")
+            use dbConnection = SearchDB.getDBConnection d
+            let sdbParams = SearchDB.getSDBParamsByCn dbConnection
+            logger.Trace "Reading the peptide table."
+            let table = loadPeptideTable dbConnection
+            logger.Trace (sprintf "Peptide table ready: %i mod sequences." table.ModSequenceID.Length)
             logger.Trace (sprintf "Scoring spectra for %s" files.[0])
             scoreSpectra p o sdbParams table files.[0]
         else
@@ -60,8 +56,12 @@ module console1 =
                 | Some c    -> c
                 | None      -> 1
             logger.Trace (sprintf "Program is running on %i cores" c)
+            // every file is scored by a process of its own with the arguments of this call
+            let others =
+                results.GetAllResults()
+                |> List.filter (function InstrumentOutput _ | Parallelism_Level _ -> false | _ -> true)
             files
-            |> FSharpAux.PSeq.withDegreeOfParallelism c
-            |> FSharpAux.PSeq.iter (scoreSpectra p o sdbParams table)
+            |> Array.map (fun file -> file, parser.PrintCommandLineArguments (InstrumentOutput [file] :: others))
+            |> FileParallelism.runFiles c
         logger.Info "Done"
         0
