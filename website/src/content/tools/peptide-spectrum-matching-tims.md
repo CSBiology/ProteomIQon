@@ -63,7 +63,7 @@ PeptideSpectrumMatchingTIMs identifies peptides from timsTOF runs using precurso
 
 7. **Process multiple runs**
 
-   With `-c`, the tool handles groups of runs concurrently, using one thread per run and one shared index per group. Building the index uses one worker per run. A new group starts only after all runs in the current group finish; the default is `-c 1`.
+   With `-c`, the tool searches that many runs at the same time, each in its own process with its own fragment index. The default is `-c 1`.
 
    The peptide database must contain **monoisotopic masses**. Classic rescoring accounts for much of the processing time, so increasing `ReportedHitsPerLabel` also increases runtime.
 
@@ -75,7 +75,7 @@ PeptideSpectrumMatchingTIMs identifies peptides from timsTOF runs using precurso
 | `-d` | SQLite peptide database | [PeptideDB](./peptide-db.md) |
 | `-o` | Output directory, automatically created if absent | — |
 | `-p` | JSON file containing search parameters | [Parameters](#parameters) |
-| `-c` | Concurrent runs (one thread per run). Defaults to `1`. | — |
+| `-c` | Runs searched at the same time, each in its own process. Defaults to `1`. | — |
 | `-s` | Number of sequential fragment-index slices. Defaults to `1`. | — |
 | `-k` | Optional switch to cache preprocessed spectra between index slices. | — |
 | `-f` | Maximum indexed fragment mass, in Da. Defaults to the largest precursor window plus 1 Da. | — |

@@ -25,7 +25,8 @@ let toolDll (projectDir: string) =
     | [] -> failwithf "%s not found, build it first (dotnet build src/%s)" assemblyName projectDir
     | existing -> existing |> List.maxBy File.GetLastWriteTimeUtc
 
-let runDotNet cmd workingDir =
+/// Runs a tool and returns its exit code with the standard output and error.
+let runDotNetResult cmd workingDir =
     let psi =
         Diagnostics.ProcessStartInfo(
             FileName = "dotnet",
@@ -40,9 +41,11 @@ let runDotNet cmd workingDir =
     let stdOutTask = proc.StandardOutput.ReadToEndAsync()
     let stdErrTask = proc.StandardError.ReadToEndAsync()
     proc.WaitForExit()
-    let stdOut = stdOutTask.Result
-    let stdErr = stdErrTask.Result
-    if proc.ExitCode <> 0 then failwithf "'dotnet %s' failed in %s:\n%s\n%s" cmd workingDir stdOut stdErr
+    proc.ExitCode, stdOutTask.Result + stdErrTask.Result
+
+let runDotNet cmd workingDir =
+    let exitCode, output = runDotNetResult cmd workingDir
+    if exitCode <> 0 then failwithf "'dotnet %s' failed in %s:\n%s" cmd workingDir output
 
 /// Compares two tab separated result files cell by cell. Numeric cells are
 /// compared with a relative tolerance, because iterative fits (PEP values,
@@ -604,6 +607,38 @@ let pipelineTests =
             File.Delete (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/minimal_log.txt")
             File.Delete (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/PeptideSpectrumMatchingTIMs_log.txt")
             Expect.isTrue compare "PSMs are different"
+
+        testCase "PeptideSpectrumMatchingTIMsSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PeptideSpectrumMatching/in/Minimal.db"
+            let mzlite = relToDirectory "../../../data/PeptideSpectrumMatching/in/minimal.mzlite"
+            let psmParams = relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/in/defaultParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzlite, Path.Combine(folder, "a.mzlite"))
+                File.Copy(mzlite, Path.Combine(folder, "b.mzlite"))
+                let broken = Path.Combine(folder, "c.mzlite")
+                File.Copy(mzlite, broken)
+                do
+                    use cn = new SQLiteConnection(sprintf "Data Source=%s;Pooling=False" broken)
+                    cn.Open()
+                    use cmd = new SQLiteCommand("ALTER TABLE Spectrum RENAME COLUMN Description TO BrokenDescription", cn)
+                    cmd.ExecuteNonQuery() |> ignore
+                let outDirectory = Path.Combine(folder, "out")
+                // the broken file comes first and the files run one at a time, so the others only pass when a failed file does not stop the run
+                let exitCode, output =
+                    runDotNetResult (sprintf "%s -i %s %s %s -o %s -p %s -d %s -c 1 -s 2 -k" (toolDll "PeptideSpectrumMatchingTIMs") broken (Path.Combine(folder, "a.mzlite")) (Path.Combine(folder, "b.mzlite")) outDirectory psmParams db) baseDir
+                Expect.notEqual exitCode 0 "a broken file gives a non-zero exit code"
+                Expect.stringContains output "c.mzlite" "the error names the broken file"
+                for run in [ "a"; "b" ] do
+                    Expect.isTrue
+                        (tsvFilesEqual 1e-6
+                            (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/minimalReference.psm")
+                            (Path.Combine(outDirectory, run + ".psm")))
+                        (sprintf "%s.psm is different from the reference" run)
+            finally
+                try deleteDirectory folder with _ -> ()
 
         testCase "PeptideSpectrumMatchingTIMsIonMobility" <| fun _ ->
             let relToDirectory = getRelativePath baseDir

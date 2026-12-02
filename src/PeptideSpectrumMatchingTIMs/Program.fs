@@ -30,12 +30,8 @@ module console1 =
         logger.Info (sprintf "ParamFilePath -p = %s" p)
         logger.Info (sprintf "Peptide data base -d = %s" d)
         logger.Trace (sprintf "CLIArguments: %A" results)
-        use dbConnection =
-            if File.Exists d then
-                logger.Trace (sprintf "Database found at given location (%s)" d)
-                SearchDB.getDBConnection d
-            else
-                failwith "The given path to the peptide data base is not a valid file path."
+        if not (File.Exists d) then failwith "The given path to the peptide data base is not a valid file path."
+        logger.Trace (sprintf "Database found at given location (%s)" d)
         let p = 
             Json.ReadAndDeserialize<Dto.PeptideSpectrumMatchingTIMsParams> p
             |> Dto.PeptideSpectrumMatchingTIMsParams.toDomain
@@ -52,7 +48,6 @@ module console1 =
             | Some _ -> invalidArg "-c" "Must be positive."
             | None -> 1
         logger.Trace (sprintf "Program is running on %i cores" c)
-        logger.Trace "Loading the peptide table."
         // 0 means: derive the ceiling from the heaviest precursor of every run
         let maxFragmentMass =
             match results.TryGetResult Max_Fragment_Mass with
@@ -69,16 +64,22 @@ module console1 =
         mobilityMergePpm |> Option.iter validateMobilityMergePpm
         validateParameters p maxFragmentMass slices
         validateOutputPaths o files
-        let sdbParams, table = prepareTable p dbConnection (fun msg -> logger.Trace msg)
-        logger.Trace "Loading the peptide table: finished."
-        // as many files at once as -c says, each on one thread, against index slices built once
-        // for the group; the next group starts when the group is done
-        files
-        |> Array.chunkBySize c
-        |> Array.iter (fun group ->
-            logger.Trace (sprintf "Scoring %i files together: %A" group.Length group)
+        if files.Length = 1 then
+            use dbConnection = SearchDB.getDBConnection d
+            logger.Trace "Loading the peptide table."
+            let sdbParams, table = prepareTable p dbConnection (fun msg -> logger.Trace msg)
+            logger.Trace "Loading the peptide table: finished."
+            logger.Trace (sprintf "Scoring %s" files.[0])
             match mobilityMergePpm with
-            | Some ppm -> scoreRunsWithMobilityTolerance ppm p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table group
-            | None -> scoreRuns p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table group)
+            | Some ppm -> scoreRunsWithMobilityTolerance ppm p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files
+            | None -> scoreRuns p o (fun msg -> logger.Trace msg) maxFragmentMass slices keepSpectra sdbParams table files
+        else
+            // every file is searched by a process of its own with the arguments of this call
+            let others =
+                results.GetAllResults()
+                |> List.filter (function InstrumentOutput _ | Parallelism_Level _ -> false | _ -> true)
+            files
+            |> Array.map (fun file -> file, parser.PrintCommandLineArguments (InstrumentOutput [file] :: others))
+            |> FileParallelism.runFiles c
         logger.Info "Done"
         0
