@@ -62,6 +62,9 @@ module console1 =
                 let others =
                     results.GetAllResults()
                     |> List.filter (function PSMs _ | Parallelism_Level _ -> false | _ -> true)
+                // the processes that score the files inherit this and run with the workstation collector, which is faster for one file on one thread.
+                // This process keeps the server collector for storing the isotope patterns on several threads
+                Environment.SetEnvironmentVariable("DOTNET_gcServer", "0")
                 files
                 |> Array.map (fun file -> file, parser.PrintCommandLineArguments (PSMs [file] :: Scoring_Only :: others))
                 |> FileParallelism.runFiles c
