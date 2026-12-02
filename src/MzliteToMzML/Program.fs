@@ -45,16 +45,16 @@ module console1 =
                 | Some c    -> c
                 | None      -> 1
             logger.Trace (sprintf "Program is running on %i cores" c)
-            try
-            let partitionedFiles =
+            if files.Length = 1 then
+                MzliteToMzML.convertFile converterParams o files.[0]
+            else
+                // every file is converted by a process of its own
+                let others =
+                    results.GetAllResults()
+                    |> List.filter (function InstrumentOutput _ | Parallelism_Level _ -> false | _ -> true)
                 files
-                |> Array.splitInto c
-            [for i in partitionedFiles do yield async { return i |> Array.map (MzliteToMzML.convertFile converterParams o)}]
-            |> Async.Parallel
-            |> Async.RunSynchronously
-            |> ignore
-            with
-            | ex -> printfn "%A" ex
+                |> Array.map (fun file -> file, parser.PrintCommandLineArguments (InstrumentOutput file :: others))
+                |> FileParallelism.runFiles c
         else
             failwith "The given path to the instrument output is neither a valid file path nor a valid directory path."
         logger.Info "Done"

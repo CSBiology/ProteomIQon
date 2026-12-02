@@ -1201,6 +1201,28 @@ let pipelineTests =
                 Expect.equal (peaks |> Array.map (fun p -> p.Intensity)) s.Intensity (sprintf "%s: intensities" s.ID)
                 Expect.equal (peaks |> Array.map (fun p -> p.IonMobility)) (s.IonMobility |> Array.map Some) (sprintf "%s: ion mobilities" s.ID)
 
+        testCase "MzMLToMzLiteIonMobilitySeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let mzML = relToDirectory "../../../data/MzMLToMzLiteIonMobility/in/minimal.mzML"
+            let convParams = relToDirectory "../../../data/MzMLToMzLiteIonMobility/in/mzMLToMzLiteParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzML, Path.Combine(folder, "a.mzML"))
+                File.Copy(mzML, Path.Combine(folder, "b.mzML"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -o %s -p %s -c 2" (toolDll "MzMLToMzLiteIonMobility") folder outDirectory convParams) baseDir
+                let expected = readMzMLSpectra mzML
+                for run in [ "a"; "b" ] do
+                    let converted = readMzliteSpectra (Path.Combine(outDirectory, run + ".mzlite"))
+                    Expect.equal (converted |> Map.keys |> Set.ofSeq) (expected |> Array.map (fun s -> s.ID) |> Set.ofArray) (sprintf "%s.mzlite holds the spectra of the mzML" run)
+                    for s in expected do
+                        let msLevel, _, _, precursorMz, peaks = converted.[s.ID]
+                        Expect.equal msLevel s.MsLevel (sprintf "%s %s: MS level" run s.ID)
+                        Expect.equal (peaks |> Array.map (fun p -> p.Mz)) s.Mz (sprintf "%s %s: m/z" run s.ID)
+            finally
+                try deleteDirectory folder with _ -> ()
+
         testCase "AlignmentBasedQuantification" <| fun _ ->
             // label-free runs without ion mobility and with fewer than 200 clean overlap ions each, so the fixed score chooses the candidates
             let first, second = alignmentChainOutputs.Force()

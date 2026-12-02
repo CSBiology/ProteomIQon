@@ -2,6 +2,7 @@
 * Update BioFSharp.Mz to 0.2.2
 * Update BioFSharp.Mz to 0.2.3
 * Update BioFSharp.Mz to 0.2.4
+* Convert every file in its own process, at most -c at a time. When a file fails, the other files are still converted and the tool exits with an error at the end
 
 #### 0.0.6 - Wednesday, September 2, 2026
 * Update to .NET 10

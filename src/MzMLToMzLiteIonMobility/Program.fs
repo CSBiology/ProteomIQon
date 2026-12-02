@@ -49,15 +49,12 @@ module console1 =
                 | Some c    -> c
                 | None      -> 1
             logger.Trace (sprintf "Program is running on %i cores" c)
-            try
-            let partitionedFiles =
-                files
-                |> Array.splitInto c
-            [for i in partitionedFiles do yield async { return i |> Array.map (MzMLIonMobilityToMzLite.processFile processParams f o)}]
-            |> Async.Parallel
-            |> Async.RunSynchronously
-            |> ignore
-            with
-            | ex -> printfn "%A" ex
+            // every file is converted by a process of its own
+            let others =
+                results.GetAllResults()
+                |> List.filter (function InstrumentOutput _ | Parallelism_Level _ -> false | _ -> true)
+            files
+            |> Array.map (fun file -> file, parser.PrintCommandLineArguments (InstrumentOutput [file] :: others))
+            |> FileParallelism.runFiles c
         logger.Info "Done"
         0
