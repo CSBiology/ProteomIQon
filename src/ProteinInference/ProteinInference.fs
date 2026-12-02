@@ -262,10 +262,7 @@ module ProteinInference =
                         match Map.tryFind (BioFSharp.Mz.ProteinInference.removeModification s) classItemCollection with
                         | Some (x:ProteinClassItem<'sequence>) -> createProteinClassItem x.GroupOfProteinIDs x.Class s
                         | None ->
-                            match Map.tryFind (BioFSharp.Mz.ProteinInference.removeModification ("M" + s)) classItemCollection with
-                            | Some (x:ProteinClassItem<'sequence>) -> createProteinClassItem x.GroupOfProteinIDs x.Class s
-                            | None ->
-                                failwithf "Could not find sequence %s in classItemCollection" s
+                            failwithf "Could not find sequence %s in classItemCollection. A peptide data base built by PeptideDB 0.1.0 or earlier has to be rebuilt." s
                         ),
                         outFile
                 with
