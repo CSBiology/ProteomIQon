@@ -763,7 +763,7 @@ module AlignmentBasedQuantification =
         let logger = Logging.createLogger (Path.GetFileNameWithoutExtension alignmentResults)
         let stopwatch = Diagnostics.Stopwatch.StartNew()
         let elapsed () = stopwatch.Elapsed.TotalSeconds
-        logger.Info (sprintf "%s: quantifying the ions of %s in %s" runName alignmentResults instrumentOutput)
+        logger.Trace (sprintf "%s: quantifying the ions of %s in %s" runName alignmentResults instrumentOutput)
         logger.Trace (sprintf "Parameters: %A" processParams)
         let outFilePath = Path.Combine [|outputDir; runName + ".quant"|]
         let featureFilePath = Path.Combine [|outputDir; runName + ".alignfeatures"|]
@@ -778,7 +778,7 @@ module AlignmentBasedQuantification =
         // removes the file of the early write if the run fails; after the move there is nothing left to remove
         use _tmpGuard = { new IDisposable with member _.Dispose() = try (if File.Exists outTmpPath then File.Delete outTmpPath) with _ -> () }
         let psm = readPsmBasedQuantification psmbasedQuant outTmpPath
-        logger.Info (sprintf "%s: %i .align rows, %i PSM based rows (%i ions with a fitted peak)" runName alignments.Length psm.PsmCount psm.OwnQuant.Count)
+        logger.Trace (sprintf "%s: %i .align rows, %i PSM based rows (%i ions with a fitted peak)" runName alignments.Length psm.PsmCount psm.OwnQuant.Count)
 
         // the peptide data base is read from disk: only the ions of the .align file are looked up, and a copy in memory
         // would cost the size of the data base per run (5.5 GB for the TIMs data base)
@@ -803,7 +803,7 @@ module AlignmentBasedQuantification =
         let alignHasIonMobility = alignments |> Array.exists (fun a -> isFinite a.PredictedIonMobility || isFinite a.IonMobility)
         let performLabeled = processParams.PerformLabeledQuantification <> Domain.Labeling.Unlabeled
         let useIonMobility = spectraHaveIonMobility && alignHasIonMobility
-        logger.Info (
+        logger.Trace (
             sprintf "%s: %i MS1 spectra, scan time %.2f - %.2f min; ion mobility in the spectra: %b, in the .align file: %b, used: %b (%.1f s)"
                 runName ms1.Length (if ms1.Length > 0 then fst ms1.[0] else nan) (if ms1.Length > 0 then fst ms1.[ms1.Length - 1] else nan)
                 spectraHaveIonMobility alignHasIonMobility useIonMobility (elapsed ())
@@ -864,13 +864,13 @@ module AlignmentBasedQuantification =
             match processParams.XicExtraction.MzWindow_Da with
             | Domain.Window.Fixed v -> v
             | Domain.Window.Estimate -> halfWindow
-        logger.Info (sprintf "%s: XIC %s" runName (MzCalibration.describeWindow processParams.XicExtraction.MzWindow_Da mzWindow (not measuredUsable)))
+        logger.Trace (sprintf "%s: XIC %s" runName (MzCalibration.describeWindow processParams.XicExtraction.MzWindow_Da mzWindow (not measuredUsable)))
         let within =
             if centre.Points.Length = 0 then nan
             else
                 let inside = centre.Points |> Array.filter (fun p -> abs (p.OffsetPpm * p.Mz * 1e-6 - centre.CorrectionAt p.Time p.Mz) <= mzWindow)
                 100. * float inside.Length / float centre.Points.Length
-        logger.Info (
+        logger.Trace (
             sprintf "%s: m/z calibration measured in the MS1 spectra: %s; precursor m/z of the .quant file: %s; the m/z window contains %.1f %% of the points of the correction in use (%.1f s)"
                 runName (MzCalibration.describe calibration) (MzCalibration.describe initialCalibration) within (elapsed ())
             )
@@ -890,7 +890,7 @@ module AlignmentBasedQuantification =
         let features = Array.create (2 * n) None
         let status = Array.create (2 * n) "quantified"
         let dropIon (row: int) (reason: string) =
-            logger.Debug (sprintf "Ion not quantified, %s: %s" reason (nameOf row))
+            logger.Trace (sprintf "Ion not quantified, %s: %s" reason (nameOf row))
             if row < n then drops.Add reason
             status.[row] <- reason
         // runs the processing of one ion; an exception drops the ion instead of the run
@@ -898,7 +898,7 @@ module AlignmentBasedQuantification =
             try
                 f ()
             with ex ->
-                logger.Debug (sprintf "%s failed (%s): %s" step ex.Message (nameOf row))
+                logger.Trace (sprintf "%s failed (%s): %s" step ex.Message (nameOf row))
                 dropIon row (sprintf "error in %s" step)
                 None
 
@@ -962,7 +962,7 @@ module AlignmentBasedQuantification =
                 let partner =
                     if performLabeled && not partnerSkipped then
                         let p = lookUp align.StringSequence (if align.GlobalMod = 0 then 1 else 0)
-                        if p.IsNone then logger.Debug (sprintf "Labeled partner not in the database: %s" (ionName align))
+                        if p.IsNone then logger.Trace (sprintf "Labeled partner not in the database: %s" (ionName align))
                         p
                     else None
                 let correctionAt mz = centre.CorrectionAt align.PredictedScanTime mz
@@ -1023,9 +1023,9 @@ module AlignmentBasedQuantification =
                 }
         let prepared = alignments |> Array.mapi prepare |> Array.choose id
         if performLabeled then
-            logger.Info (sprintf "%s: labeled partner not quantified for %i of %i ions (overlap ions with a fitted PSM based peak)" runName (prepared |> Array.filter (fun ion -> ion.PartnerSkipped) |> Array.length) prepared.Length)
+            logger.Trace (sprintf "%s: labeled partner not quantified for %i of %i ions (overlap ions with a fitted PSM based peak)" runName (prepared |> Array.filter (fun ion -> ion.PartnerSkipped) |> Array.length) prepared.Length)
         let withIonMobility = prepared |> Array.filter (fun ion -> isFinite ion.Request.ImLow) |> Array.length
-        logger.Info (
+        logger.Trace (
             sprintf "%s: %i ions to extract (XIC +-%.2f min); candidate window median +-%.3f min (%.3f - %.3f); %i with an ion mobility window (median +-%.4f)"
                 runName prepared.Length processParams.XicExtraction.ScanTimeWindow (prepared |> Array.map (fun ion -> ion.ScanTimeWindow) |> median)
                 (if prepared.Length > 0 then prepared |> Array.map (fun ion -> ion.ScanTimeWindow) |> Array.min else nan)
@@ -1074,11 +1074,11 @@ module AlignmentBasedQuantification =
                         decoyAlign.[ion.Row] <- Some { ion.Align with PredictedScanTime = t }
                         Some (n + ion.Row)
                     )
-            logger.Info (sprintf "%s: decoy transfers of %i of %i new ions requested (gradient %.2f - %.2f min), %i created" runName requested pool.Length low high rows.Length)
+            logger.Trace (sprintf "%s: decoy transfers of %i of %i new ions requested (gradient %.2f - %.2f min), %i created" runName requested pool.Length low high rows.Length)
             rows |> Array.choose (fun row -> prepare row (alignOf row))
 
-        logger.Info (sprintf "%s: data base look ups %i (%i hits), isotope patterns %i (%i hits)" runName lookUpCalls.Value (lookUpCalls.Value - lookUps.Count) isotopeCalls.Value (isotopeCalls.Value - isotopes.Count))
-        logger.Info (sprintf "%s: isotope patterns read from the peptide data base %i, computed %i" runName isotopePatterns.Read isotopePatterns.Computed)
+        logger.Trace (sprintf "%s: data base look ups %i (%i hits), isotope patterns %i (%i hits)" runName lookUpCalls.Value (lookUpCalls.Value - lookUps.Count) isotopeCalls.Value (isotopeCalls.Value - isotopes.Count))
+        logger.Trace (sprintf "%s: isotope patterns read from the peptide data base %i, computed %i" runName isotopePatterns.Read isotopePatterns.Computed)
 
         // XIC extraction and candidates, as soon as an XIC window is passed. Two sweeps: first the ions the run quantified itself
         // (they train the selection model and are scored by the model of the other folds, which needs the peptides of all
@@ -1186,7 +1186,7 @@ module AlignmentBasedQuantification =
                     logger.Warn (sprintf "%s: the training candidates are all of one class; the fixed score is used." runName)
                     None
                 | Some (m, nCandidates, positives) ->
-                    logger.Info (
+                    logger.Trace (
                         sprintf "%s: selection model trained on %i clean overlap ions (%i candidates, %.1f %% correct, %.1f %% of the ions have a correct candidate); standardised weights: intercept %.3f, %s"
                             runName training.Length nCandidates (100. * positives / float nCandidates)
                             (100. * (training |> Array.filter (fun (a, qp) -> a.Candidates |> Array.exists (isCorrect qp)) |> Array.length |> float) / float training.Length)
@@ -1283,7 +1283,7 @@ module AlignmentBasedQuantification =
                         match ion.Partner, a.Partner with
                         | Some _, Some traces ->
                             let failed reason =
-                                logger.Debug (sprintf "Labeled partner not quantified, %s: %s" reason (ionName align))
+                                logger.Trace (sprintf "Labeled partner not quantified, %s: %s" reason (ionName align))
                                 if ion.Row < n then partnerFailures <- partnerFailures + 1
                                 emptySide ion.PartnerLockMz (Some traces), nan
                             if traces.Rt.Length < 5 || traces.Corrected |> Array.forall (fun v -> v <= 0.) then
@@ -1349,7 +1349,7 @@ module AlignmentBasedQuantification =
             | None -> ()
         let newSpectraRead = sweepOver newIdx analyseAndFit
         let nIons = analysedOwn.Length + newIons
-        logger.Info (sprintf "%s: XICs extracted from %i + %i MS1 spectrum reads (own ions + new ions), %i ions with candidates, %.1f candidates per ion, %i decoys with candidates (%.1f s)" runName ownSpectraRead newSpectraRead nIons (if nIons = 0 then nan else float ((analysedOwn |> Array.sumBy (fun a -> a.Candidates.Length)) + newCandidates) / float nIons) newDecoys (elapsed ()))
+        logger.Trace (sprintf "%s: XICs extracted from %i + %i MS1 spectrum reads (own ions + new ions), %i ions with candidates, %.1f candidates per ion, %i decoys with candidates (%.1f s)" runName ownSpectraRead newSpectraRead nIons (if nIons = 0 then nan else float ((analysedOwn |> Array.sumBy (fun a -> a.Candidates.Length)) + newCandidates) / float nIons) newDecoys (elapsed ()))
         if not eager then
             featureSet <-
                 withIonMobilityFeature (
@@ -1377,7 +1377,7 @@ module AlignmentBasedQuantification =
         let chosenCorrect (sel: (AnalysedIon*QuantificationResult) []) =
             if sel.Length = 0 then nan
             else 100. * (sel |> Array.filter (fun (a, qp) -> isCorrect qp (a.Candidates |> Array.maxBy (score a))) |> Array.length |> float) / float sel.Length
-        logger.Info (sprintf "%s: chosen candidate within 1 sd of the own PSM peak: %.1f %% of %i clean overlap ions, %.1f %% of %i overlap ions (%s, out-of-fold)" runName (chosenCorrect training) training.Length (chosenCorrect overlap) overlap.Length selectionModel)
+        logger.Trace (sprintf "%s: chosen candidate within 1 sd of the own PSM peak: %.1f %% of %i clean overlap ions, %.1f %% of %i overlap ions (%s, out-of-fold)" runName (chosenCorrect training) training.Length (chosenCorrect overlap) overlap.Length selectionModel)
         // fits of the ions still waiting: the overlap ions (all ions if the second sweep could change the features); their traces
         // are released one by one
         analysedOwn <- [||]
@@ -1388,7 +1388,7 @@ module AlignmentBasedQuantification =
             | Some a -> fitAt i a
             | None -> ()
         let quantResults = [| for i in 0 .. prepared.Length - 1 do match results.[i] with Some q -> yield q | None -> () |]
-        logger.Info (
+        logger.Trace (
             sprintf "%s: %i of %i .align rows quantified%s; not quantified: %s (%.1f s)"
                 runName quantResults.Length alignments.Length
                 (if performLabeled then sprintf ", %i without quantified labeled partner" partnerFailures else "")
@@ -1396,7 +1396,7 @@ module AlignmentBasedQuantification =
             )
         match processParams.XicExtraction.IonMobilityWindow with
         | Domain.Window.Fixed halfWidth when centreTally.Count > 0 ->
-            logger.Info (sprintf "%s: ion mobility: %s" runName (centreTally.Summary halfWidth))
+            logger.Trace (sprintf "%s: ion mobility: %s" runName (centreTally.Summary halfWidth))
         | _ -> ()
 
         // output: the PSM based rows with a fitted peak, then the alignment rows; of several rows of an ion and source
@@ -1409,7 +1409,7 @@ module AlignmentBasedQuantification =
                 )
         let repeated = psm.PsmFitted + quantResults.Length - (psm.PsmWritten + outputRows.Length)
         if psm.PsmFitted < psm.PsmCount || repeated > 0 then
-            logger.Info (sprintf "%s: not written: %i PSM based rows without fitted peak, %i repeated rows of an ion" runName (psm.PsmCount - psm.PsmFitted) repeated)
+            logger.Trace (sprintf "%s: not written: %i PSM based rows without fitted peak, %i repeated rows of an ion" runName (psm.PsmCount - psm.PsmFitted) repeated)
         if psm.PsmWrittenEarly then
             File.AppendAllLines(outTmpPath, outputRows |> SeqIO'.csv "\t" false false)
             File.Move(outTmpPath, outFilePath, true)
@@ -1447,7 +1447,7 @@ module AlignmentBasedQuantification =
                 }
         let featureRows = Array.init n featuresOf
         File.WriteAllLines(featureFilePath, featureRows |> SeqIO'.csv "\t" true false)
-        logger.Info (sprintf "%s: results written to %s and %s (%.1f s)" runName outFilePath featureFilePath (elapsed ()))
+        logger.Trace (sprintf "%s: results written to %s and %s (%.1f s)" runName outFilePath featureFilePath (elapsed ()))
 
         // decoy transfers: left out if the ion's own scan time is inside the decoy XIC; the others are fitted and written to <run>.aligndecoy,
         // also those without fit: the .quant columns, PredictedScanTime of the decoy and the .alignfeatures columns without the ion key
@@ -1474,7 +1474,7 @@ module AlignmentBasedQuantification =
             let featureLines = decoyRows |> Array.map (fun (_, _, f) -> f) |> SeqIO'.csv "\t" true false |> Array.ofSeq
             let lines = Array.map3 (fun (q: string) t (f: string) -> String.concat "\t" [| q; t; String.concat "\t" (f.Split('\t').[5 ..]) |]) quantLines scanTimes featureLines
             File.WriteAllLines(decoyFilePath, lines)
-            logger.Info (
+            logger.Trace (
                 sprintf "%s: %i decoy transfers written to %s (%s); skipped: %s (%.1f s)"
                     runName decoyRows.Length decoyFilePath
                     (decoyRows |> Array.countBy (fun (_, _, f) -> f.Status) |> Array.map (fun (s, c) -> sprintf "%s: %i" s c) |> String.concat ", ")
@@ -1483,4 +1483,4 @@ module AlignmentBasedQuantification =
         // AlignmentBasedQuantStatistics reads <run>.aligndecoy whenever it exists, so the decoys of an earlier run would be used
         elif File.Exists decoyFilePath then
             File.Delete decoyFilePath
-            logger.Info (sprintf "%s: DecoyFraction is 0; %s of an earlier run deleted" runName decoyFilePath)
+            logger.Trace (sprintf "%s: DecoyFraction is 0; %s of an earlier run deleted" runName decoyFilePath)

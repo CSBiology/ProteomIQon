@@ -11,16 +11,6 @@ open Argu
 
 module console1 =
 
-    /// Logging.generateConfig sends Trace and Warn to the log file and Info to the console.
-    /// Also send Debug, Info, Error and Fatal to the log file and warnings and errors to the console.
-    let extendLogging () =
-        let config = NLog.LogManager.Configuration
-        config.AddRule(NLog.LogLevel.Debug, NLog.LogLevel.Info, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Error, NLog.LogLevel.Fatal, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Warn, NLog.LogLevel.Fatal, config.FindTargetByName "console")
-        NLog.LogManager.Configuration <- config
-        NLog.LogManager.ReconfigExistingLoggers()
-
     [<EntryPoint>]
     let main argv =
         let errorHandler = ProcessExiter(colorizer = function ErrorCode.HelpText -> None | _ -> Some System.ConsoleColor.Red)
@@ -39,7 +29,6 @@ module console1 =
         let c  = results.TryGetResult Parallelism_Level |> Option.defaultValue 1
         Directory.CreateDirectory(o) |> ignore
         Logging.generateConfig o
-        extendLogging ()
         let logger = Logging.createLogger "AlignmentBasedQuantification"
         logger.Info (sprintf "InputFilePath -i = %s" i)
         logger.Info (sprintf "AlignedPeptides -ii = %s" ii)
@@ -47,7 +36,7 @@ module console1 =
         logger.Info (sprintf "OutputFilePath -o = %s" o)
         logger.Info (sprintf "ParamFilePath -p = %s" p)
         logger.Trace (sprintf "CLIArguments: %A" results)
-        try
+        Logging.traceFailure logger (fun () ->
             let processParams =
                 Json.ReadAndDeserialize<Dto.AlignmentBasedQuantificationParams> p
                 |> Dto.AlignmentBasedQuantificationParams.toDomain
@@ -106,11 +95,4 @@ module console1 =
                     mzFile, parser.PrintCommandLineArguments (InstrumentOutput mzFile :: AlignedPeptides alignFile :: QuantifiedPeptides quantFile :: others))
                 |> Core.FileParallelism.runFiles c
             logger.Info "Done"
-            0
-        with
-        | ex ->
-            let ex = match ex with | :? AggregateException as agg when agg.InnerExceptions.Count = 1 -> agg.InnerExceptions.[0] | _ -> ex
-            logger.Error (sprintf "AlignmentBasedQuantification failed: %s" ex.Message)
-            logger.Trace (sprintf "%O" ex)
-            NLog.LogManager.Flush()
-            1
+            0)
