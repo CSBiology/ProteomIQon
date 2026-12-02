@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Search every input file in its own process, at most -c at a time. Every process builds its own fragment index, so the memory grows with -c, and -s lowers it. When a file fails, the other files are still searched and the tool exits with an error at the end
 

@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Store a peptide without its initiator methionine as a peptide of its own with its own protein link. A sequence has one entry, and a peptide that is internal in one protein and the N-terminus of another without its initiator methionine is linked to both proteins
 * Keep the peptides from MinPepLength to MaxPepLength residues inclusive and apply MaxMass

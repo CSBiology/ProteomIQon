@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Add RatioLFQParams, the parameters of RatioLFQ, and its default parameters: Reference, MinSharedIons, CentreRuns, PairWeighting and ReferenceLevel
 * Add GlobModAggregationResult, a row of the ion table RatioLFQ reads
 * Update BioFSharp.Mz to 0.2.4

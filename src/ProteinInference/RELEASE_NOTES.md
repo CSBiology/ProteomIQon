@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Require a peptide database built by a PeptideDB version after 0.1.0
 * Assign a peptide without its initiator methionine through its own database entry

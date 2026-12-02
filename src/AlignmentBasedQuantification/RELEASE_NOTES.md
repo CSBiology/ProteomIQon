@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Stop creating the index on the peptide database
 * Quantify every run in its own process, at most -c at a time

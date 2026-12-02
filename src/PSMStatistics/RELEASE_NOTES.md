@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Score every input file in its own process, at most -c at a time, and store the isotope patterns of all files once at the end. When a file fails, the other files are still scored and the tool exits with an error without storing the isotope patterns
 * With several input files, score them in processes that use the workstation garbage collector. Storing the isotope patterns keeps the server garbage collector

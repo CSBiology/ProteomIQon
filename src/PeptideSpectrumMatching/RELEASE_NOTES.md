@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Update BioFSharp.Mz to 0.2.4
 * Score every input file in its own process, at most -c at a time. Every process reads the peptide table. When a file fails, the other files are still scored and the tool exits with an error at the end
 
