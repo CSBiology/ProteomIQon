@@ -50,64 +50,7 @@ These inputs are needed to execute the tool:
 
 - The wavelet parameters are explained on the [MzMLToMzLite page](./mzml-to-mzlite.md). The default file is [TIMsMzMLtoMzLiteParams.json](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/TIMsMzMLtoMzLiteParams.json).
 
-## Parameter generation
-
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-
-let ms1Wavelet : WaveletPeakPickingParams =
-    {
-        NumberOfScales       = 3
-        YThreshold           = YThreshold.Fixed 1.0
-        Centroid_MzTolerance = 0.1
-        SNRS_Percentile      = 95.0
-        MinSNR               = 1.0
-        RefineMZ             = false
-        SumIntensities       = false
-        PaddingParams        = None
-    }
-
-let ms2Padding : PaddingParams =
-    {
-        MaximumPaddingPoints = Some 7
-        Padding_MzTolerance  = 0.05
-        WindowSize           = 150
-        SpacingPerc          = 95.0
-    }
-
-let ms2Wavelet : WaveletPeakPickingParams =
-    {
-        NumberOfScales       = 10
-        YThreshold           = YThreshold.MinSpectrumIntensity
-        Centroid_MzTolerance = 0.1
-        SNRS_Percentile      = 95.0
-        MinSNR               = 1.0
-        RefineMZ             = false
-        SumIntensities       = false
-        PaddingParams        = Some ms2Padding
-    }
-
-let timsMzMLToMzLiteParams : Dto.MzMLtoMzLiteParams =
-    {
-        Compress           = Compression.NoCompression
-        StartRetentionTime = None
-        EndRetentionTime   = None
-        MS1PeakPicking     = PeakPicking.Centroid (CentroidizationMode.Wavelet ms1Wavelet)
-        MS2PeakPicking     = PeakPicking.Centroid (CentroidizationMode.Wavelet ms2Wavelet)
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "TIMsMzMLtoMzLiteParams.json")
-
-Json.serializeAndWrite outputPath timsMzMLToMzLiteParams
-```
-
+s
 ## Installing and executing the tool
 
 1. **Installing**

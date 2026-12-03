@@ -81,6 +81,24 @@
 .prose table { display: block; overflow-x: auto; }
 .prose td:first-child code { font-family: var(--font-mono); }
 
+.prose img {
+	max-inline-size: 100%;
+	block-size: auto;
+}
+
+.prose p:has(> img:only-child) {
+	margin-block: clamp(1rem, 2.5vw, 1.6rem);
+}
+
+.prose p > img:only-child {
+	display: block;
+	inline-size: auto;
+	max-inline-size: min(100%, 48rem);
+	max-block-size: min(36rem, 65svh);
+	margin: 0 auto;
+	object-fit: contain;
+}
+
 .copy-command-block {
 	--command-bg: color-mix(in srgb, var(--line) 58%, var(--paper));
 	display: grid;

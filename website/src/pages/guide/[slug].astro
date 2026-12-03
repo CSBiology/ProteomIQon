@@ -5,7 +5,9 @@ import Layout from '../../layouts/Layout.astro';
 
 export async function getStaticPaths() {
 	const guides = await getCollection('guides');
-	return guides.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
+	return guides
+		.filter((entry) => entry.id !== 'beginner-tutorial')
+		.map((entry) => ({ params: { slug: entry.id }, props: { entry } }));
 }
 
 const { entry } = Astro.props;
@@ -20,20 +22,39 @@ const { title, description, contributors } = entry.data;
 		</div>
 	</section>
 
-	<div class="content-column">
-		<article class="legacy-content prose max-w-none prose-a:font-semibold">
+	<div class:list={['content-column', { 'compact-guide-content': ['further-information', 'getting-started', 'help', 'installation'].includes(entry.id), 'has-contributors': contributors?.length }]}>
+		<article class:list={['legacy-content prose prose-a:font-semibold', contributors?.length ? 'max-w-[880px]' : 'max-w-none']}>
 			<Content />
-			{contributors && (
-				<ul class="not-prose mt-8 flex list-none flex-wrap justify-between gap-6 p-0! max-[600px]:justify-center">
-					{contributors.map((person) => (
-						<li class="flex w-40 max-w-full flex-col items-center gap-2 text-center">
-							{person.image && <Image class="aspect-square w-full rounded-full object-cover" src={person.image} alt={`Portrait of ${person.name}`} width={160} height={160} fit="cover" />}
-							<strong>{person.url ? <a class="text-red!" href={person.url} target="_blank" rel="noopener">{person.name}</a> : person.name}</strong>
-							{person.role && <span class="text-sm text-steel">{person.role}</span>}
-						</li>
-					))}
-				</ul>
-			)}
 		</article>
+		{contributors && (
+			<ul class="mt-8 grid list-none grid-cols-3 gap-3 p-0">
+				{contributors.map((person) => (
+					<li class="flex w-40 max-w-full flex-col items-center gap-2 text-center justify-self-center first:justify-self-start last:justify-self-end">
+						{person.image && <Image class="aspect-square w-full rounded-full object-cover" src={person.image} alt={`Portrait of ${person.name}`} width={160} height={160} fit="cover" />}
+						<strong>{person.url ? <a class="text-red! underline" href={person.url} target="_blank" rel="noopener">{person.name}</a> : person.name}</strong>
+						{person.role && <span class="text-sm text-steel">{person.role}</span>}
+					</li>
+				))}
+			</ul>
+		)}
 	</div>
 </Layout>
+
+<style>
+	.has-contributors {
+		width: 100%;
+	}
+
+	.compact-guide-content {
+		margin-inline-start: 0;
+	}
+
+	.compact-guide-content :global(.prose > h2) {
+		margin-top: 1em;
+		margin-bottom: .5em;
+	}
+
+	.compact-guide-content :global(.prose > h2:first-child) {
+		margin-top: 0;
+	}
+</style>

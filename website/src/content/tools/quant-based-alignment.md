@@ -86,17 +86,17 @@ Each `.align` row starts with the peptide-ion identifiers, its m/z, its predicte
    dotnet tool install --global ProteomIQon.QuantBasedAlignment
    ```
 
-2. **Align every run of an experiment against all others, four at a time**
+2. **Align every run of an experiment against all others, four or more at a time**
 
 
    ```sh
-   proteomiqon-quantbasedalignment -i path/to/quant -ii path/to/quant -o path/to/align -c 4
+   proteomiqon-quantbasedalignment -i path/to/quant -ii path/to/quant -o path/to/output -c 4
    ```
 
 3. **Align one target against two sources**
 
    ```sh
-   proteomiqon-quantbasedalignment -i path/to/target.quant -ii path/to/source1.quant path/to/source2.quant -o path/to/align
+   proteomiqon-quantbasedalignment -i path/to/target.quant -ii path/to/source1.quant path/to/source2.quant -o path/to/output
    ```
 
 4. **All Flags**

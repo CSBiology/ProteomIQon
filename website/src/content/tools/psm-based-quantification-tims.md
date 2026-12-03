@@ -180,55 +180,7 @@ Alignment scores and associated q-values
 |IonMobility | Ion mobility of the identifications, weighted by their matched fragment intensity, NaN without ion mobility |
 | IonMobilityCentre | Ion mobility the XIC of the row is summed around, NaN without an ion mobility window |
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: FSharp.Stats, 0.6.0"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-open FSharp.Stats.Signal
-
-let waveletParams : WaveletParameters =
-    {
-        Borderpadding          = None
-        BorderPadMethod        = Padding.BorderPaddingMethod.Random
-        InternalPaddingMethod  = Padding.InternalPaddingMethod.LinearInterpolation
-        HugeGapPaddingMethod   = Padding.HugeGapPaddingMethod.Zero
-        HugeGapPaddingDistance = 100.
-        MinPeakDistance        = Some 0.1
-        MinPeakLength          = Some 0.1
-        MaxPeakLength          = 1.5
-        NoiseQuantile          = 0.01
-        MinSNR                 = 0.01
-    }
-
-let quantificationTIMsParams : Dto.QuantificationParams =
-    {
-        PerformLabeledQuantification = Labeling.Unlabeled
-        XicExtraction =
-            {
-                ScanTimeWindow = 2.
-                MzWindow_Da    = Window.Fixed 0.008
-                XicProcessing  = XicProcessing.Wavelet waveletParams
-                TopKPSMs       = None
-                IonMobilityWindow = Window.Fixed 0.025
-            }
-        BaseLineCorrection = Some { MaxIterations = 10; Lambda = 6; P = 0.05 }
-        QualityFilterLog2Limit = 2.
-        CentrePSMs = 3
-        RequirePeakAtScanTime = true
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "QuantificationTIMsParams.json")
-
-Json.serializeAndWrite outputPath quantificationTIMsParams
-```
 
 ## Installing and executing the tool
 
@@ -246,7 +198,7 @@ Json.serializeAndWrite outputPath quantificationTIMsParams
      proteomiqon-psmbasedquantificationtims -i path/to/run.mzlite -ii path/to/run.qpsm -d path/to/database.db -o path/to/output -p path/to/QuantificationTIMsParams.json
      ```
 
-3. **Running the tool for multiple runs, for three at the same time**
+3. **Running the tool for multiple runs, for three or more at the same time**
 
    ```sh
    proteomiqon-psmbasedquantificationtims -i path/to/run1.mzlite path/to/run2.mzlite path/to/run3.mzlite -ii path/to/run1.qpsm path/to/run2.qpsm path/to/run3.qpsm -d path/to/database.db -o path/to/output -p path/to/QuantificationTIMsParams.json -c 3

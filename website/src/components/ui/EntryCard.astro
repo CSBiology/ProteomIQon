@@ -4,12 +4,11 @@ interface Props {
 	title: string;
 	text: string;
 	href: string;
-	label: string;
 	tone: 'sky' | 'orange' | 'teal' | 'red' | 'green' | 'violet';
 	class?: string;
 	heading?: 'h3' | 'h4';
 }
-const { number, title, text, href, label, tone, class: className, heading: Heading = 'h3' } = Astro.props;
+const { number, title, text, href, tone, class: className, heading: Heading = 'h3' } = Astro.props;
 const toneColors = {
 	red: 'var(--color-red)',
 	sky: 'var(--color-sky)',
@@ -35,7 +34,6 @@ const glowStrength = {
 	</div>
 	<Heading class="mt-7! mb-2.5 text-[1.22rem] leading-[1.08] font-semibold tracking-[-.035em]! text-navy wrap-anywhere"><slot name="title">{title}</slot></Heading>
 	<p class="mb-[18px] text-[.79rem] leading-[1.6] text-steel">{text}</p>
-	<span class="mt-auto font-mono text-[.59rem] tracking-[.07em] text-steel uppercase">{label}</span>
 </a>
 
 <style>

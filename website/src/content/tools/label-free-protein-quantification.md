@@ -86,40 +86,7 @@ The tool writes tab-separated tables.
 
 Logs go to `LabeledProteinQuantification_log.txt` and `LabeledQuantification_log.txt` in the output directory.
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open System.IO
-open ProteomIQon
-
-// The protein step of the default file: no transform, no filters, mean of the peptide intensities.
-let proteinStep : Common.LabelFreeQuantification.AggregationParams =
-    {
-        Transform     = None
-        SingleFilters = None
-        GroupFilters  = None
-        Aggregation   = { Light = NumericAggregation.Mean }
-    }
-
-let labelFreeQuantificationParams : Dto.LabelFreeQuantificationParams =
-    {
-        Alignment_QValue                   = Some 0.05
-        ModificationFilter                 = UseModifiedPeptides.All
-        AggregatePeptideChargeStatesParams = None
-        AggregateModifiedPeptidesParams    = None
-        AggregateToProteinGroupsParams     = proteinStep
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = Path.Combine(Path.GetTempPath(), "LabelFreeQuantificationParams.json")
-
-Json.serializeAndWrite outputPath labelFreeQuantificationParams
-```
 
 ## Running the tool
 1. **Installing**

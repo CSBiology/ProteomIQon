@@ -160,60 +160,26 @@ Model score, FDR and posterior error probability
 | `QValue` | Q-value of `ModelScore`. `NaN` with `Threshold.Fixed`. |
 | `PEPValue` | Posterior error probability of `ModelScore`. `NaN` with `Threshold.Fixed`. |
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
 
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
+## Running the tool
 
-open ProteomIQon
-open ProteomIQon.Domain
+1. **Installing**
 
-let psmStatisticsParams : Dto.PSMStatisticsParams =
-    {
-        Threshold =
-            Threshold.Estimate
-                {
-                    QValueThreshold                  = 0.01
-                    PepValueThreshold                = 1.0
-                    MaxIterations                    = 15
-                    MinimumIncreaseBetweenIterations = 0.005
-                    PepValueFittingMethod            = PepValueFittingMethod.IRLS
-                    CrossValidation                  = true
-                    RetentionTimeFeature             = true
-                }
-        ParseProteinIDRegexPattern = "id"
-        KeepTemporaryFiles         = true
-        StoreIsotopePatterns       = true
-    }
+   Install the tool globally with the .NET CLI.
 
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pSMStatisticsParams.json")
+   ```sh
+   dotnet tool install --global ProteomIQon.PSMStatistics
+   ```
+2. **Score a single run.**
+   ```sh
+   proteomiqon-psmstatistics -i path/to/run.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json
+   ```
 
-Json.serializeAndWrite outputPath psmStatisticsParams
-```
+3. **Several runs at once, three or more of them in parallel:**
 
-## Installing and executing the tool
+   ```sh
+   proteomiqon-psmstatistics -i path/to/run1.psm path/to/run2.psm path/to/run3.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3 -dc
+   ```
 
-Install PSMStatistics as a .NET tool.
-
-```sh
-dotnet tool install --global ProteomIQon.PSMStatistics
-```
-
-Score a single run.
-
-```sh
-proteomiqon-psmstatistics -i path/to/run.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json
-```
-
-Several runs at once, three of them in parallel:
-
-```sh
-proteomiqon-psmstatistics -i path/to/run1.psm path/to/run2.psm path/to/run3.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3
-proteomiqon-psmstatistics -i path/to/psmFolder -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3 -dc
-```
-
-List all flags with `proteomiqon-psmstatistics --help`.
+4. **List all flags with `proteomiqon-psmstatistics --help`.**
