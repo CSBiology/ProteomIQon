@@ -24,39 +24,37 @@ module console1 =
         Directory.CreateDirectory(o) |> ignore
         Logging.generateConfig o
         let logger = Logging.createLogger "MzMLToMzLite"
-        logger.Info (sprintf "InputFilePath -i = %A" i)
-        logger.Info (sprintf "OutputFilePath -o = %s" o)
-        logger.Info (sprintf "ParamFilePath -p = %s" p)
-        logger.Trace (sprintf "CLIArguments: %A" results)
-        let processParams =
-            Json.ReadAndDeserialize<Dto.PreprocessingParams> p
-            |> Dto.PreprocessingParams.toDomain
+        Logging.traceFailure logger (fun () ->
+            logger.Info (sprintf "InputFilePath -i = %A" i)
+            logger.Info (sprintf "OutputFilePath -o = %s" o)
+            logger.Info (sprintf "ParamFilePath -p = %s" p)
+            logger.Trace (sprintf "CLIArguments: %A" results)
+            let processParams =
+                Json.ReadAndDeserialize<Dto.PreprocessingParams> p
+                |> Dto.PreprocessingParams.toDomain
 
-        let files = 
-            parsePaths (fun path -> MzIO.Reader.getMzMLFiles path) i
-            |> Array.ofSeq
+            let files = 
+                parsePaths (fun path -> MzIO.Reader.getMzMLFiles path) i
+                |> Array.ofSeq
 
-        if files.Length = 1  then
-            logger.Info "single file"
-            logger.Trace (sprintf "Preprocessing %s" files.[0])
-            MzMLToMzLite.processFile processParams f o files.[0]
-        else
-            logger.Info "multiple files"
-            logger.Trace (sprintf "Preprocessing multiple files: %A" files)
-            let c =
-                match results.TryGetResult Parallelism_Level with
-                | Some c    -> c
-                | None      -> 1
-            logger.Trace (sprintf "Program is running on %i cores" c)
-            try
-            let partitionedFiles =
+            if files.Length = 1  then
+                logger.Info "single file"
+                logger.Trace (sprintf "Preprocessing %s" files.[0])
+                MzMLToMzLite.processFile processParams f o files.[0]
+            else
+                logger.Info "multiple files"
+                logger.Trace (sprintf "Preprocessing multiple files: %A" files)
+                let c =
+                    match results.TryGetResult Parallelism_Level with
+                    | Some c    -> c
+                    | None      -> 1
+                logger.Trace (sprintf "Program is running on %i cores" c)
+                // every file is converted by a process of its own
+                let others =
+                    results.GetAllResults()
+                    |> List.filter (function InstrumentOutput _ | Parallelism_Level _ -> false | _ -> true)
                 files
-                |> Array.splitInto c
-            [for i in partitionedFiles do yield async { return i |> Array.map (MzMLToMzLite.processFile processParams f o)}]
-            |> Async.Parallel
-            |> Async.RunSynchronously
-            |> ignore
-            with
-            | ex -> printfn "%A" ex
-        logger.Info "Done"
-        0
+                |> Array.map (fun file -> file, parser.PrintCommandLineArguments (InstrumentOutput [file] :: others))
+                |> FileParallelism.runFiles c
+            logger.Info "Done"
+            0)

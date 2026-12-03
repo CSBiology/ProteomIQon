@@ -1,3 +1,7 @@
+#### 0.1.1 - Wednesday, December 2, 2026
+* Update BioFSharp.Mz to 0.2.4
+* Search every input file in its own process, at most -c at a time. Every process builds its own fragment index, so the memory grows with -c, and -s lowers it. When a file fails, the other files are still searched and the tool exits with an error at the end
+
 #### 0.1.0 - Monday, November 16, 2026
 * Build the decoys by pseudo-reversal instead of reversal: the C-terminal residue stays in place and the rest is reversed, and a peptide that this leaves unchanged is reversed completely. The decoys keep the cleavage site of the targets. Their fragments are kept in a second index of the same size, which doubles the memory of the index. Target scores do not change, but the Expectscore and the NormDelta columns of targets do, as they are computed over targets and decoys
 * Update BioFSharp.Mz to 0.2.3

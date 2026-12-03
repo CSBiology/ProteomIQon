@@ -685,7 +685,7 @@ module AlignmentBasedQuantStatistics =
         let numeric = Array.zip candidates parsed |> Array.filter (fun (_, values) -> values |> Array.forall Option.isSome)
         let skipped = Array.zip candidates parsed |> Array.filter (fun (_, values) -> values |> Array.exists Option.isNone) |> Array.map (fun (j, _) -> header.[j])
         if skipped.Length > 0 then
-            logger.Info (sprintf "%s: columns that are not numeric and not used: %s" path (String.concat ", " skipped))
+            logger.Trace (sprintf "%s: columns that are not numeric and not used: %s" path (String.concat ", " skipped))
         let byIon = Dictionary<IonKey,Dictionary<string,float>>(HashIdentity.Structural)
         let partnerQuantified = HashSet<IonKey>(HashIdentity.Structural)
         let statusIndex = Array.IndexOf(header, "Status")
@@ -701,7 +701,7 @@ module AlignmentBasedQuantStatistics =
         let selectionIndex = Array.IndexOf(header, "SelectionModel")
         let selectionModels = rows |> Array.map (fun row -> row.[selectionIndex].Trim('"', ' ')) |> Array.distinct |> Array.sort
         let names = numeric |> Array.map (fun (j, _) -> header.[j])
-        logger.Info (sprintf "%s: %i ions, %i numeric feature columns: %s; selection models: %s" path byIon.Count names.Length (String.concat ", " names) (String.concat ", " selectionModels))
+        logger.Trace (sprintf "%s: %i ions, %i numeric feature columns: %s; selection models: %s" path byIon.Count names.Length (String.concat ", " names) (String.concat ", " selectionModels))
         byIon, selectionModels, partnerQuantified
 
     let private readQuant (path: string) =
@@ -746,7 +746,7 @@ module AlignmentBasedQuantStatistics =
             let key = keyOfQuant q
             if own.ContainsKey key then
                 psmDuplicates <- psmDuplicates + 1
-                logger.Debug (sprintf "PSM quantification has several rows, the last one is the truth: %s" (keyName key))
+                logger.Trace (sprintf "PSM quantification has several rows, the last one is the truth: %s" (keyName key))
             own.[key] <- q
         let alignRows =
             Csv.CsvReader<AlignmentResult>().ReadFile(alignPath,'\t',false,1)
@@ -767,11 +767,11 @@ module AlignmentBasedQuantStatistics =
                 let key = keyOfQuant row
                 match align.TryGetValue key with
                 | false, _ ->
-                    logger.Debug (sprintf "Alignment row not used, no .align row: %s" (keyName key))
+                    logger.Trace (sprintf "Alignment row not used, no .align row: %s" (keyName key))
                     count drops "alignment rows without .align row"
                     None
                 | true, _ when seen.Contains key ->
-                    logger.Debug (sprintf "Alignment row not used, the ion has an earlier alignment row: %s" (keyName key))
+                    logger.Trace (sprintf "Alignment row not used, the ion has an earlier alignment row: %s" (keyName key))
                     count drops "repeated alignment rows"
                     None
                 | true, a ->
@@ -794,7 +794,7 @@ module AlignmentBasedQuantStatistics =
         let notTransferred = notQuantified |> Array.filter (fun key -> partnerQuantified.Contains key)
         let notQuantified = notQuantified |> Array.filter (fun key -> partnerQuantified.Contains key |> not)
         for key in notQuantified do
-            logger.Debug (sprintf ".align ion without alignment row of AlignmentBasedQuantification: %s" (keyName key))
+            logger.Trace (sprintf ".align ion without alignment row of AlignmentBasedQuantification: %s" (keyName key))
         // decoy transfers of AlignmentBasedQuantification: .quant columns, the shifted PredictedScanTime and the .alignfeatures columns
         let decoyPath = Path.Combine(Path.GetDirectoryName(Path.GetFullPath alignQuantPath), Path.GetFileNameWithoutExtension alignQuantPath + ".aligndecoy")
         let decoyFile = p.AbsentAnalyteFdr <> Domain.AbsentAnalyteFdr.Off && File.Exists decoyPath
@@ -811,21 +811,21 @@ module AlignmentBasedQuantStatistics =
                             let a = { a with PredictedScanTime = values.["PredictedScanTime"] }
                             Some { Key = key; Row = row; Align = a; Truth = None; OwnScanTime = nan; OwnRtError = nan; Values = compute row a; IonMobility = ionMobilityResidual row a; Sidecar = values }
                         | _ ->
-                            logger.Debug (sprintf "Decoy not used, no .align row: %s" (keyName key))
+                            logger.Trace (sprintf "Decoy not used, no .align row: %s" (keyName key))
                             None
                         )
                 let scored = decoys |> Array.filter (fun ion -> (side ion.Row).Params.Length > 2)
                 scored, decoys.Length - scored.Length
             else [||], 0
         let truthCounts = ions |> Array.countBy (fun ion -> match ion.Truth with Some t -> sprintf "%A" t | None -> "New")
-        logger.Info (
+        logger.Trace (
             sprintf "%s: %i PSM rows (%i repeated), %i .align rows, %i alignment rows; %i ions scored or used (%s); not used: %s; .align ions without alignment row: %i (left out: %i ions quantified through their labeled partner's PSM based row)"
                 name psmRows.Length psmDuplicates alignRows.Length alignmentRows.Length ions.Length
                 (truthCounts |> Array.map (fun (t, c) -> sprintf "%s %i" t c) |> String.concat ", ")
                 (formatCounts drops) notQuantified.Length notTransferred.Length
             )
         if decoyFile then
-            logger.Info (sprintf "%s: %i decoy transfers, %i with fitted peak" name (decoys.Length + unscoredDecoys) decoys.Length)
+            logger.Trace (sprintf "%s: %i decoy transfers, %i with fitted peak" name (decoys.Length + unscoredDecoys) decoys.Length)
         {
             Name           = name
             QuantPath      = quantPath
@@ -967,7 +967,7 @@ module AlignmentBasedQuantStatistics =
             let selectionModels = Seq.append learning scoring |> Seq.collect (fun run -> run.SelectionModels) |> Seq.distinct |> Array.ofSeq
             if selectionModels.Length <= 1 then sidecarColumns
             else
-                logger.Info (sprintf "The runs chose their candidates with different selection models (%s); CandidateProbability and CandidateMargin are not used." (String.concat ", " selectionModels))
+                logger.Trace (sprintf "The runs chose their candidates with different selection models (%s); CandidateProbability and CandidateMargin are not used." (String.concat ", " selectionModels))
                 sidecarColumns |> Array.filter (fun name -> name <> "CandidateProbability" && name <> "CandidateMargin")
         let trainingIons = learning |> Array.collect (fun run -> run.Ions |> Array.filter (fun ion -> ion.Truth.IsSome) |> Array.map (fun ion -> run.Name, ion))
         let useIonMobility = p.UseIonMobility && (trainingIons |> Array.exists (fun (_, ion) -> isFinite ion.IonMobility))
@@ -978,11 +978,11 @@ module AlignmentBasedQuantStatistics =
                 UseIonMobility = useIonMobility
                 Sidecar        = sidecar
             }
-        logger.Info (sprintf "%i features: %s" fs.Names.Length (String.concat ", " fs.Names))
+        logger.Trace (sprintf "%i features: %s" fs.Names.Length (String.concat ", " fs.Names))
 
         // cross-validated training on the overlap ions of the learning runs
         let truthCounts = trainingIons |> Array.countBy (fun (_, ion) -> ion.Truth.Value)
-        logger.Info (sprintf "Overlap ions of the learning runs: %s" (truthCounts |> Array.map (fun (t, n) -> sprintf "%A %i" t n) |> String.concat ", "))
+        logger.Trace (sprintf "Overlap ions of the learning runs: %s" (truthCounts |> Array.map (fun (t, n) -> sprintf "%A %i" t n) |> String.concat ", "))
         let evaluated = trainingIons |> Array.filter (fun (_, ion) -> ion.Truth.Value <> NoTruth)
         let trainingDecoys = learning |> Array.collect decoysOf
         let mlContext = MLContext(seed = p.Seed)
@@ -1040,10 +1040,10 @@ module AlignmentBasedQuantStatistics =
                 let scored = Array.zip heldOut heldOutScores
                 match ownCalibrationOf scored with
                 | Some calibration ->
-                    logger.Info (sprintf "Fold %i: %i training ions (%i positive), %i decoys, %i held out, %s" f train.Length (labels |> Array.filter id |> Array.length) decoys.Length heldOut.Length (describe calibration (rowCount scored)))
+                    logger.Trace (sprintf "Fold %i: %i training ions (%i positive), %i decoys, %i held out, %s" f train.Length (labels |> Array.filter id |> Array.length) decoys.Length heldOut.Length (describe calibration (rowCount scored)))
                     { fold0 with Calibration = calibration }, scored, true
                 | None ->
-                    logger.Info (sprintf "Fold %i: %i training ions (%i positive), %i decoys, %i held out" f train.Length (labels |> Array.filter id |> Array.length) decoys.Length heldOut.Length)
+                    logger.Trace (sprintf "Fold %i: %i training ions (%i positive), %i decoys, %i held out" f train.Length (labels |> Array.filter id |> Array.length) decoys.Length heldOut.Length)
                     fold0, scored, false
                 )
             |> Array.unzip3
@@ -1070,22 +1070,22 @@ module AlignmentBasedQuantStatistics =
             |> Array.mapi (fun f items ->
                 let others = heldOut |> Array.indexed |> Array.filter (fun (g, _) -> g <> f) |> Array.collect snd
                 let crossCalibration = pooledCalibrationOf (sprintf "Fold %i, held-out ions of the other folds" f) others
-                logger.Info (sprintf "Fold %i: %s on the held-out ions of the other folds" f (describe crossCalibration (rowCount others)))
+                logger.Trace (sprintf "Fold %i: %s on the held-out ions of the other folds" f (describe crossCalibration (rowCount others)))
                 items |> Array.map (fun ((run, ion), s) -> { Ion = ion; Run = run; Fold = f; Score = s; P = calibrate crossCalibration s })
                 )
             |> Array.concat
-        logger.Info (sprintf "Trained %i folds in %.1f s" p.NumberOfFolds stopwatch.Elapsed.TotalSeconds)
+        logger.Trace (sprintf "Trained %i folds in %.1f s" p.NumberOfFolds stopwatch.Elapsed.TotalSeconds)
 
         // out-of-fold check
         let oofP = oof |> Array.map (fun o -> o.P)
         let oofPositive = oof |> Array.map (fun o -> o.Ion.Truth.Value = Positive)
         let trainable = oof |> Array.filter (fun o -> o.Ion.Truth.Value <> Ambiguous)
         let oofQ = qValues oofP
-        logger.Info (sprintf "Out-of-fold AUC (positive vs negative) %.4f" (auc (trainable |> Array.map (fun o -> o.P)) (trainable |> Array.map (fun o -> o.Ion.Truth.Value = Positive))))
+        logger.Trace (sprintf "Out-of-fold AUC (positive vs negative) %.4f" (auc (trainable |> Array.map (fun o -> o.P)) (trainable |> Array.map (fun o -> o.Ion.Truth.Value = Positive))))
         for cut in [| 0.01; 0.05; 0.1 |] do
-            logger.Info (sprintf "Out-of-fold check (ambiguous counted false): %s" (fdpAt oofQ (oofPositive |> Array.map not) (oof |> Array.map (fun o -> o.Ion.Truth.Value = Ambiguous)) cut))
+            logger.Trace (sprintf "Out-of-fold check (ambiguous counted false): %s" (fdpAt oofQ (oofPositive |> Array.map not) (oof |> Array.map (fun o -> o.Ion.Truth.Value = Ambiguous)) cut))
         for line in calibrationTable oofP oofPositive do
-            logger.Info (sprintf "Out-of-fold calibration %s" line)
+            logger.Trace (sprintf "Out-of-fold calibration %s" line)
 
         // scoring of the new ions and of the overlap ions without truth whose PSM row has no fitted scan time: their
         // alignment row replaces the PSM row. The other overlap ions without truth keep their PSM row and their alignment
@@ -1108,7 +1108,7 @@ module AlignmentBasedQuantStatistics =
         let runDecoyScores = scoring |> Array.map decoyScores
         let pooledDecoys = Array.concat runDecoyScores
         if useDecoys then
-            logger.Info (sprintf "Decoy transfers of the runs to score: %i, median AlignmentScore %.4f (out-of-fold, without fitted peak 0)" pooledDecoys.Length (median pooledDecoys))
+            logger.Trace (sprintf "Decoy transfers of the runs to score: %i, median AlignmentScore %.4f (out-of-fold, without fitted peak 0)" pooledDecoys.Length (median pooledDecoys))
         let scored =
             Array.zip scoring runDecoyScores
             |> Array.map (fun (run, own) ->
@@ -1136,14 +1136,14 @@ module AlignmentBasedQuantStatistics =
                         let decoyPassing cut =
                             let threshold = Array.fold2 (fun acc v q -> if q <= cut then min acc v else acc) infinity pNew qNew
                             100. * float (pDecoy |> Array.filter (fun v -> v >= threshold) |> Array.length) / float pDecoy.Length
-                        runLogger.Info (
+                        runLogger.Trace (
                             sprintf "%s: absent analytes: %i decoys (%i with fitted peak)%s, %i new ions (%i without alignment row), absent fraction %.4f (%s); decoys passing q <= 0.01: %.2f %%, q <= 0.05: %.2f %%; new ions q <= 0.01: %i -> %i, q <= 0.05: %i -> %i"
                                 run.Name own.Length (decoysOf run).Length (if own.Length >= minRunDecoys then "" else sprintf ", fewer than %i, the %i decoys of all runs are used" minRunDecoys pooledDecoys.Length)
                                 newIonCount run.NewWithoutRow pi (sprintf "%A" p.AbsentAnalyteFdr)
                                 (decoyPassing 0.01) (decoyPassing 0.05) (passing qWrong 0.01) (passing qNew 0.01) (passing qWrong 0.05) (passing qNew 0.05)
                             )
                         qNew
-                runLogger.Info (
+                runLogger.Trace (
                     sprintf "%s: %i new ions (%i of them overlap ions without truth whose PSM row has no fitted scan time) scored, mean AlignmentScore %.4f, q <= 0.01: %i, q <= 0.05: %i, q <= 0.1: %i; %i overlap ions without truth keep their PSM row"
                         run.Name newIons.Length (newIons |> Array.filter (fun ion -> ion.Truth.IsSome) |> Array.length) (if newIons.Length = 0 then nan else Array.average pNew)
                         (qNew |> Array.filter (fun q -> q <= 0.01) |> Array.length) (qNew |> Array.filter (fun q -> q <= 0.05) |> Array.length) (qNew |> Array.filter (fun q -> q <= 0.1) |> Array.length)
@@ -1163,7 +1163,7 @@ module AlignmentBasedQuantStatistics =
                 let ov = oof |> Array.filter (fun o -> quartile (logSourceQuant o.Ion) = b)
                 let nw = newP |> Array.filter (fun (ion, _) -> quartile (logSourceQuant ion) = b)
                 if ov.Length > 0 then
-                    logger.Info (
+                    logger.Trace (
                         sprintf "Source intensity quartile %i (log10 source quant of the new ions, edges %s): overlap n %i observed positive %.3f mean out-of-fold p %.3f; new n %i mean p %.3f"
                             (b + 1) (edges |> Array.map (sprintf "%.2f") |> String.concat "/") ov.Length
                             (ov |> Array.averageBy (fun o -> if o.Ion.Truth.Value = Positive then 1. else 0.)) (ov |> Array.averageBy (fun o -> o.P))

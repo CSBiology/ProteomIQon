@@ -29,4 +29,5 @@ module console1 =
             Json.ReadAndDeserialize<Dto.PeptideDBParams> p
             |> Dto.PeptideDBParams.toDomain           
         PeptideDB.createPeptideDB processParams o i
+        logger.Info "Done"
         0

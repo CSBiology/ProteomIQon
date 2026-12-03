@@ -32,8 +32,8 @@ let peaks =
       Intensity=Array.create 15 100. }
 
 let pass lo hi =
-    let index=buildFragmentIndex table 0.01 500. 1 lo hi ignore
-    let decoyIndex=buildDecoyFragmentIndex table 0.01 500. 1 lo hi ignore
+    let index=buildFragmentIndex table 0.01 500. lo hi ignore
+    let decoyIndex=buildDecoyFragmentIndex table 0.01 500. lo hi ignore
     match indexPass settings table index decoyIndex (Scratch()) 10 (table.Mass.[0]/2.+protonMass) peaks 2 lo hi with
     | SliceFound (scores,t,d) -> scores,t,d
     | x -> failwithf "Unexpected %A" x
@@ -125,28 +125,26 @@ let all = testList "PeptideSpectrumMatchingTIMs regressions" [
         use stream=new IO.MemoryStream()
         use writer=new IO.StreamWriter(stream)
         let run={Path="test";Log=logs.Add;Reader=Unchecked.defaultof<_>;Headers=[|header|];AttemptStart=[|0;1|];Attempts=[|attempt|];Kept=null;Scratch=Scratch();Writer=writer;Stopwatch=Diagnostics.Stopwatch.StartNew();PhaseTicks=Profile.create()}
-        let index1=buildFragmentIndex table 0.01 500. 1 0 10 ignore
-        let decoyIndex1=buildDecoyFragmentIndex table 0.01 500. 1 0 10 ignore
+        let index1=buildFragmentIndex table 0.01 500. 0 10 ignore
+        let decoyIndex1=buildDecoyFragmentIndex table 0.01 500. 0 10 ignore
         searchSliceWith (fun _ _ _ -> Ok spectrum) settings table [|2|] 10 index1 decoyIndex1 0 10 0 run
         Expect.isTrue attempt.Searched "first slice searched"
-        let index2=buildFragmentIndex table 0.01 500. 1 10 21 ignore
-        let decoyIndex2=buildDecoyFragmentIndex table 0.01 500. 1 10 21 ignore
+        let index2=buildFragmentIndex table 0.01 500. 10 21 ignore
+        let decoyIndex2=buildDecoyFragmentIndex table 0.01 500. 10 21 ignore
         searchSliceWith (fun _ _ _ -> Error(IO.IOException("injected second-slice read error"))) settings table [|2|] 10 index2 decoyIndex2 10 21 1 run
         Expect.isTrue attempt.Failed "incomplete histogram must be unusable"
         let classic={CalcIonSeries=(fun _ -> failwith "must not score");ParseSequence=(fun _ _ -> []);ParseRank=(fun _ -> []);AndromedaPMinPMax=(4,10);AndromedaTolerancePpm=20.}
         finishRunWith (fun _ _ _ -> failwith "failed attempt must not read peaks again") settings classic table [|2|] run
         Expect.equal stream.Length 0L "no partial rows"
         Expect.isTrue (logs |> Seq.exists (fun s -> s.Contains("1 failed"))) "count failed attempt"
-    testCase "failed input acquisition preserves earlier outputs and releases the opened SQLite reader" <| fun _ ->
+    testCase "failed input acquisition preserves the earlier output and releases the opened SQLite reader" <| fun _ ->
         let path name=IO.Path.Combine(AppContext.BaseDirectory,name)
         let p=Json.ReadAndDeserialize<Dto.PeptideSpectrumMatchingTIMsParams> (path "defaultParams.json") |> Dto.PeptideSpectrumMatchingTIMsParams.toDomain
         use cn=SearchDB.getDBConnection (path "MinimalTIMs.db")
         let sdb,t=prepareTable p cn ignore
         let folder=IO.Path.Combine(IO.Path.GetTempPath(),"tims-psm-"+Guid.NewGuid().ToString("N"))
         IO.Directory.CreateDirectory(folder) |> ignore
-        let good=IO.Path.Combine(folder,"good.mzlite")
         let bad=IO.Path.Combine(folder,"bad.mzlite")
-        IO.File.Copy(path "minimalTIMs.mzlite",good)
         IO.File.Copy(path "minimalTIMs.mzlite",bad)
         try
             do
@@ -154,10 +152,10 @@ let all = testList "PeptideSpectrumMatchingTIMs regressions" [
                 db.Open()
                 use cmd=new System.Data.SQLite.SQLiteCommand("ALTER TABLE Spectrum RENAME COLUMN Description TO BrokenDescription",db)
                 cmd.ExecuteNonQuery() |> ignore
-            let output=IO.Path.Combine(folder,"good.psm")
+            let output=IO.Path.Combine(folder,"bad.psm")
             IO.File.WriteAllText(output,"preserve this previous result")
-            Expect.throws (fun () -> scoreRuns p folder ignore 0. 2 false sdb t [|good;bad|]) "header query should fail after reader acquisition"
-            Expect.equal (IO.File.ReadAllText output) "preserve this previous result" "all inputs must open before outputs"
+            Expect.throws (fun () -> scoreRun p folder ignore 0. 2 false sdb t bad) "header query should fail after reader acquisition"
+            Expect.equal (IO.File.ReadAllText output) "preserve this previous result" "the input opens before the output"
             use released=new IO.FileStream(bad,IO.FileMode.Open,IO.FileAccess.ReadWrite,IO.FileShare.None)
             Expect.isTrue released.CanWrite "failed acquisition released the SQLite handle"
         finally
@@ -173,15 +171,15 @@ let all = testList "PeptideSpectrumMatchingTIMs regressions" [
         for rank=0 to t.Count-1 do
             let expected=masses |> Array.exists (fun m -> precursorWindows settings t m |> Array.exists (fun w -> rank>=w.Lo && rank<w.Hi))
             Expect.equal eligible.[rank] expected "precursor-window union"
-        let restricted=buildFragmentIndexFor eligible t 0.01 500. 1 0 t.Count ignore
-        let full=buildFragmentIndex t 0.01 500. 1 0 t.Count ignore
+        let restricted=buildFragmentIndexFor eligible t 0.01 500. 0 t.Count ignore
+        let full=buildFragmentIndex t 0.01 500. 0 t.Count ignore
         let entries index =
             [| for b=0 to index.BinCount-1 do
                 for i=0 to index.BinLength.[b]-1 do
                     yield b,index.Chunks.[index.BinChunk.[b]].[index.BinLocal.[b]+i] |]
         Expect.equal (entries restricted) (entries full |> Array.filter (fun (_,entry) -> eligible.[entry &&& RankMask])) "same bin, rank, ion type and multiplicity"
         let bounds=sliceBoundariesFor eligible t 4 0.01 500.
-        let sliced=[| for i=0 to 3 do yield! entries (buildFragmentIndexFor eligible t 0.01 500. 1 bounds.[i] bounds.[i+1] ignore) |]
+        let sliced=[| for i=0 to 3 do yield! entries (buildFragmentIndexFor eligible t 0.01 500. bounds.[i] bounds.[i+1] ignore) |]
         Expect.equal (Array.sort sliced) (entries restricted |> Array.sort) "slicing uses the same restricted population"
     testCase "reused interval buffer equals the original union for random peaks and charges" <| fun _ ->
         let rng=Random 913

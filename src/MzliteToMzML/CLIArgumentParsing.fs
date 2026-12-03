@@ -17,7 +17,7 @@ module CLIArgumentParsing =
                 | InstrumentOutput _    -> "Specify the mass spectrometry output, either specify a file directory containing the files to be analyzed or specify the file path of a single mzlite file."
                 | OutputDirectory  _    -> "Specify the output directory."
                 | ParamFile _           -> "Specify parameter file for peptide spectrum matching."
-                | Parallelism_Level _   -> "Set the number of cores the programm can use. Parallelization occurs on file level. This flag is only of effect if a input directory (-i) is specified."
+                | Parallelism_Level _   -> "Number of files converted at the same time, each in its own process. Default 1."
 
 
 

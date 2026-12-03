@@ -170,6 +170,38 @@ module Core =
             fileOrDirectoryPaths
             |> Seq.collect (parsePath getFiles)
 
+#if !NETSTANDARD2_0
+    /// Runs the files of a tool in child processes of the tool, one process per file.
+    module FileParallelism =
+
+        open System.Diagnostics
+
+        /// Starts this tool once per child with the child's arguments, at most c at a time, and waits for all of them.
+        /// The children write to the console of this process. Fails after the last child when any of them failed.
+        /// The first value of a child names it in the message.
+        let runFiles (c: int) (children: (string * string[])[]) =
+            let processPath = Environment.ProcessPath
+            // a tool run through the dotnet host (local tool, dotnet <dll>) is started again through the host with its dll
+            let host =
+                if String.Equals(Path.GetFileNameWithoutExtension processPath, "dotnet", StringComparison.OrdinalIgnoreCase) then
+                    [| Reflection.Assembly.GetEntryAssembly().Location |]
+                else [||]
+            let run (name: string, arguments: string[]) =
+                async {
+                    let startInfo = ProcessStartInfo(processPath, UseShellExecute = false)
+                    for argument in Array.append host arguments do startInfo.ArgumentList.Add argument
+                    use child = Process.Start startInfo
+                    do! child.WaitForExitAsync() |> Async.AwaitTask
+                    return if child.ExitCode = 0 then None else Some (sprintf "%s (exit code %i)" name child.ExitCode)
+                }
+            let failed =
+                Async.Parallel(Array.map run children, maxDegreeOfParallelism = c)
+                |> Async.RunSynchronously
+                |> Array.choose id
+            if failed.Length > 0 then
+                failwithf "%i of %i files failed, their errors are in the log file of the tool: %s" failed.Length children.Length (String.Join(", ", failed))
+#endif
+
     /// The header of a tab separated file that is read with a row record.
     module TableHeader =
 

@@ -1,3 +1,8 @@
+#### 0.1.1 - Wednesday, December 2, 2026
+* Update BioFSharp.Mz to 0.2.4
+* Stop creating the index on the peptide database
+* Quantify every run in its own process, at most -c at a time
+
 #### 0.1.0 - Monday, November 16, 2026
 * Fixed bug when using single file option caused by switched parameterss
 * Read the .align files of QuantBasedAlignment with the local error scale of the predicted scan time, the source run, the source model error and the predicted ion mobility

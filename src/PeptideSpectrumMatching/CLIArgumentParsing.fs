@@ -25,7 +25,7 @@ module CLIArgumentParsing =
                 | PeptideDataBase  _    -> "Specify the file path of the peptide data base."
                 | OutputDirectory  _    -> "Specify the output directory."
                 | ParamFile _           -> "Specify parameter file for peptide spectrum matching."
-                | Parallelism_Level _   -> "Set the number of cores the programm can use. Parallelization occurs on file level. This flag is only of effect if a input directory (-i) is specified."
+                | Parallelism_Level _   -> "Number of files scored at the same time, each in its own process. Default 1."
                 | Log_Level _           -> "Set the log level."
                 | Verbosity_Level _     -> "Set the verbosity level."
 

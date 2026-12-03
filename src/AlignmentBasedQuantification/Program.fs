@@ -11,16 +11,6 @@ open Argu
 
 module console1 =
 
-    /// Logging.generateConfig sends Trace and Warn to the log file and Info to the console.
-    /// Also send Debug, Info, Error and Fatal to the log file and warnings and errors to the console.
-    let extendLogging () =
-        let config = NLog.LogManager.Configuration
-        config.AddRule(NLog.LogLevel.Debug, NLog.LogLevel.Info, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Error, NLog.LogLevel.Fatal, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Warn, NLog.LogLevel.Fatal, config.FindTargetByName "console")
-        NLog.LogManager.Configuration <- config
-        NLog.LogManager.ReconfigExistingLoggers()
-
     [<EntryPoint>]
     let main argv =
         let errorHandler = ProcessExiter(colorizer = function ErrorCode.HelpText -> None | _ -> Some System.ConsoleColor.Red)
@@ -39,7 +29,6 @@ module console1 =
         let c  = results.TryGetResult Parallelism_Level |> Option.defaultValue 1
         Directory.CreateDirectory(o) |> ignore
         Logging.generateConfig o
-        extendLogging ()
         let logger = Logging.createLogger "AlignmentBasedQuantification"
         logger.Info (sprintf "InputFilePath -i = %s" i)
         logger.Info (sprintf "AlignedPeptides -ii = %s" ii)
@@ -47,7 +36,7 @@ module console1 =
         logger.Info (sprintf "OutputFilePath -o = %s" o)
         logger.Info (sprintf "ParamFilePath -p = %s" p)
         logger.Trace (sprintf "CLIArguments: %A" results)
-        try
+        Logging.traceFailure logger (fun () ->
             let processParams =
                 Json.ReadAndDeserialize<Dto.AlignmentBasedQuantificationParams> p
                 |> Dto.AlignmentBasedQuantificationParams.toDomain
@@ -68,9 +57,6 @@ module console1 =
             for path in [i; ii; iv] do
                 if not (File.Exists path || Directory.Exists path) then
                     failwithf "%s does not exist." path
-            do
-                use dbConnection = SearchDB.getDBConnection d
-                BioFSharp.Mz.SearchDB.Db.SQLiteQuery.setIndexOnModSequenceAndGlobalMod dbConnection |> ignore
             let runs =
                 if File.Exists i then
                     [|i, iv, ii|]
@@ -96,32 +82,17 @@ module console1 =
                 else
                     failwith "-i, -ii and -iv have to be either files or directories."
             logger.Info (sprintf "%i runs, running on %i cores" runs.Length c)
-            let failed =
-                runs
-                |> FSharpAux.PSeq.map (fun (mzFile, quantFile, alignFile) ->
-                    try
-                        quantifyPeptides dc processParams o d mzFile quantFile alignFile
-                        None
-                    with
-                    | ex ->
-                        logger.Error (sprintf "%s failed: %s" mzFile ex.Message)
-                        logger.Trace (sprintf "%O" ex)
-                        Some mzFile
-                    )
-                |> FSharpAux.PSeq.withDegreeOfParallelism c
-                |> Array.ofSeq
-                |> Array.choose id
-            if failed.Length > 0 then
-                logger.Error (sprintf "%i of %i runs failed." failed.Length runs.Length)
-                NLog.LogManager.Flush()
-                1
+            if runs.Length = 1 then
+                let mzFile, quantFile, alignFile = runs.[0]
+                quantifyPeptides dc processParams o d mzFile quantFile alignFile
             else
-                logger.Info "Done"
-                0
-        with
-        | ex ->
-            let ex = match ex with | :? AggregateException as agg when agg.InnerExceptions.Count = 1 -> agg.InnerExceptions.[0] | _ -> ex
-            logger.Error (sprintf "AlignmentBasedQuantification failed: %s" ex.Message)
-            logger.Trace (sprintf "%O" ex)
-            NLog.LogManager.Flush()
-            1
+                // every run is quantified by a process of its own
+                let others =
+                    results.GetAllResults()
+                    |> List.filter (function InstrumentOutput _ | AlignedPeptides _ | QuantifiedPeptides _ | MatchFiles | Parallelism_Level _ -> false | _ -> true)
+                runs
+                |> Array.map (fun (mzFile, quantFile, alignFile) ->
+                    mzFile, parser.PrintCommandLineArguments (InstrumentOutput mzFile :: AlignedPeptides alignFile :: QuantifiedPeptides quantFile :: others))
+                |> Core.FileParallelism.runFiles c
+            logger.Info "Done"
+            0)

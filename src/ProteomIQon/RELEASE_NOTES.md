@@ -1,6 +1,9 @@
-#### Unreleased
+#### 0.1.1 - Wednesday, December 2, 2026
 * Add RatioLFQParams, the parameters of RatioLFQ, and its default parameters: Reference, MinSharedIons, CentreRuns, PairWeighting and ReferenceLevel
 * Add GlobModAggregationResult, a row of the ion table RatioLFQ reads
+* Update BioFSharp.Mz to 0.2.4
+* Stop creating the index on the peptide database when storing the isotope patterns
+* Add FileParallelism.runFiles, which runs a tool once per input file in a process of its own, at most n at a time, and fails after the last one when any failed
 
 #### 0.1.0 - Monday, November 16, 2026
 * Add StoreIsotopePatterns to the PSMStatistics parameters and the default parameters

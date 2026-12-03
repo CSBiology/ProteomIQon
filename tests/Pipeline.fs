@@ -25,7 +25,8 @@ let toolDll (projectDir: string) =
     | [] -> failwithf "%s not found, build it first (dotnet build src/%s)" assemblyName projectDir
     | existing -> existing |> List.maxBy File.GetLastWriteTimeUtc
 
-let runDotNet cmd workingDir =
+/// Runs a tool and returns its exit code with the standard output and error.
+let runDotNetResult cmd workingDir =
     let psi =
         Diagnostics.ProcessStartInfo(
             FileName = "dotnet",
@@ -40,9 +41,11 @@ let runDotNet cmd workingDir =
     let stdOutTask = proc.StandardOutput.ReadToEndAsync()
     let stdErrTask = proc.StandardError.ReadToEndAsync()
     proc.WaitForExit()
-    let stdOut = stdOutTask.Result
-    let stdErr = stdErrTask.Result
-    if proc.ExitCode <> 0 then failwithf "'dotnet %s' failed in %s:\n%s\n%s" cmd workingDir stdOut stdErr
+    proc.ExitCode, stdOutTask.Result + stdErrTask.Result
+
+let runDotNet cmd workingDir =
+    let exitCode, output = runDotNetResult cmd workingDir
+    if exitCode <> 0 then failwithf "'dotnet %s' failed in %s:\n%s" cmd workingDir output
 
 /// Compares two tab separated result files cell by cell. Numeric cells are
 /// compared with a relative tolerance, because iterative fits (PEP values,
@@ -541,6 +544,188 @@ let partnerPeakAtScanTimeCase name =
         finally
             try deleteDirectory work with _ -> ()
 
+/// Compares two quant files of PSMBasedQuantification field by field with the tolerances of the wavelet path, which pads randomly. Gives whether they match and the fields that differ.
+let quantsMatchReference (referencePath: string) (testPath: string) =
+    let read (path: string) =
+        FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(path,'\t',false,1) |> Array.ofSeq
+    let referenceQuant = read referencePath
+    let testQuant = read testPath
+    let nanCasesForUnlabledData lowerLimit upperLimit actual reference = 
+        if Double.IsNaN actual && Double.IsNaN reference  then 
+            true
+        elif Double.IsNaN actual || Double.IsNaN reference then
+            false
+        else 
+            actual >= reference * lowerLimit &&
+            actual <= reference * upperLimit
+    let compare,fields = 
+        let unequalFields =
+            Array.map2 (fun (reference: ProteomIQon.Dto.QuantificationResult) (test: ProteomIQon.Dto.QuantificationResult) ->
+                [|
+                    "StringSequence",
+                        test.StringSequence = reference.StringSequence
+                    "GlobalMod",
+                        test.GlobalMod = reference.GlobalMod
+                    "Charge",
+                        test.Charge = reference.Charge
+                    "PepSequenceID",
+                        test.PepSequenceID = reference.PepSequenceID
+                    "ModSequenceID",
+                        test.ModSequenceID = reference.ModSequenceID
+                    "PrecursorMZ",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.PrecursorMZ reference.PrecursorMZ
+                    "MeasuredMass",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredMass reference.MeasuredMass
+                    "TheoMass"
+                        ,test.TheoMass = reference.TheoMass
+                    "AbsDeltaMass",
+                        nanCasesForUnlabledData 0.7 1.3 test.AbsDeltaMass reference.AbsDeltaMass
+                    "ProteinNames",
+                        test.ProteinNames = reference.ProteinNames
+                    "QuantMz_Light",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Light reference.QuantMz_Light
+                    "Quant_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.Quant_Light reference.Quant_Light
+                    "MeasuredApex_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Light reference.MeasuredApex_Light
+                    //"Seo_Light",
+                    //    test.Seo_Light >= reference.Seo_Light * 0.99 &&
+                    //    test.Seo_Light <= reference.Seo_Light * 1.01
+                    "Difference_SearchRT_FittedRT_Light",
+                        nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Light) (abs reference.Difference_SearchRT_FittedRT_Light)
+                    "KLDiv_CorrectedObserved_Theoretical_Light",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Light reference.KLDiv_CorrectedObserved_Theoretical_Light
+                    "KLDiv_Observed_Theoretical_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.KLDiv_Observed_Theoretical_Light reference.KLDiv_Observed_Theoretical_Light
+                    "QuantMz_Heavy",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Heavy reference.QuantMz_Heavy
+                    "Quant_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.Quant_Heavy reference.Quant_Heavy
+                    "MeasuredApex_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Heavy reference.MeasuredApex_Heavy
+                    //"Seo_Heavy",
+                    //    test.Seo_Heavy >= reference.Seo_Heavy * 0.99 &&
+                    //    test.Seo_Heavy <= reference.Seo_Heavy * 1.01
+                    "Difference_SearchRT_FittedRT_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Heavy) (abs reference.Difference_SearchRT_FittedRT_Heavy)
+                    "KLDiv_CorrectedObserved_Theoretical_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Heavy reference.KLDiv_CorrectedObserved_Theoretical_Heavy
+                    "KLDiv_Observed_Theoretical_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_Observed_Theoretical_Heavy reference.KLDiv_Observed_Theoretical_Heavy
+                    "Correlation_Light_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.Correlation_Light_Heavy reference.Correlation_Light_Heavy
+                    "AlignmentQValue",
+                        test.AlignmentQValue = 0.
+                    "QuantificationSource",
+                        test.QuantificationSource = reference.QuantificationSource
+                    "IonMobilityCentre",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.IonMobilityCentre reference.IonMobilityCentre
+                |]
+            ) referenceQuant testQuant
+            |> Array.collect (
+                Array.filter (fun (field,equal) -> equal = false)
+            )
+            |> Array.distinct
+            |> Array.map fst
+        if unequalFields |> Array.isEmpty then true , ""
+        else false, unequalFields |> String.concat ";"
+    compare, fields
+
+/// Compares two quant files field by field with tolerances. Gives whether they match and the fields that differ.
+let quantsTIMsMatchReference (referencePath: string) (testPath: string) =
+    let read (path: string) =
+        FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(path,'\t',false,1) |> Array.ofSeq
+    let referenceQuantTIMs = read referencePath
+    let testQuantTIMs = read testPath
+    let nanCasesForUnlabledData lowerLimit upperLimit actual reference = 
+        if Double.IsNaN actual && Double.IsNaN reference  then 
+            true
+        elif Double.IsNaN actual || Double.IsNaN reference then
+            false
+        else 
+            actual >= reference * lowerLimit &&
+            actual <= reference * upperLimit
+    let compare,fields = 
+        let unequalFields =
+            Array.map2 (fun (reference: ProteomIQon.Dto.QuantificationResult) (test: ProteomIQon.Dto.QuantificationResult) ->
+                [|
+                    "StringSequence",
+                        test.StringSequence = reference.StringSequence
+                    "GlobalMod",
+                        test.GlobalMod = reference.GlobalMod
+                    "Charge",
+                        test.Charge = reference.Charge
+                    "PepSequenceID",
+                        test.PepSequenceID = reference.PepSequenceID
+                    "ModSequenceID",
+                        test.ModSequenceID = reference.ModSequenceID
+                    "PrecursorMZ",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.PrecursorMZ reference.PrecursorMZ
+                    "MeasuredMass",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredMass reference.MeasuredMass
+                    "TheoMass"
+                        ,test.TheoMass = reference.TheoMass
+                    "AbsDeltaMass",
+                        nanCasesForUnlabledData 0.7 1.3 test.AbsDeltaMass reference.AbsDeltaMass
+                    "MeanPercolatorScore",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeanPercolatorScore reference.MeanPercolatorScore
+                    "QValue",
+                        nanCasesForUnlabledData 0.99 1.01 test.QValue reference.QValue
+                    "PEPValue",
+                        nanCasesForUnlabledData 0.99 1.01 test.PEPValue reference.PEPValue
+                    "ProteinNames",
+                        test.ProteinNames = reference.ProteinNames
+                    "QuantMz_Light",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Light reference.QuantMz_Light
+                    "Quant_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.Quant_Light reference.Quant_Light
+                    "MeasuredApex_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Light reference.MeasuredApex_Light
+                    //"Seo_Light",
+                    //    test.Seo_Light >= reference.Seo_Light * 0.99 &&
+                    //    test.Seo_Light <= reference.Seo_Light * 1.01
+                    "Difference_SearchRT_FittedRT_Light",
+                        nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Light) (abs reference.Difference_SearchRT_FittedRT_Light)
+                    "KLDiv_CorrectedObserved_Theoretical_Light",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Light reference.KLDiv_CorrectedObserved_Theoretical_Light
+                    "KLDiv_Observed_Theoretical_Light",
+                        nanCasesForUnlabledData 0.99 1.01 test.KLDiv_Observed_Theoretical_Light reference.KLDiv_Observed_Theoretical_Light
+                    "QuantMz_Heavy",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Heavy reference.QuantMz_Heavy
+                    "Quant_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.Quant_Heavy reference.Quant_Heavy
+                    "MeasuredApex_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Heavy reference.MeasuredApex_Heavy
+                    //"Seo_Heavy",
+                    //    test.Seo_Heavy >= reference.Seo_Heavy * 0.99 &&
+                    //    test.Seo_Heavy <= reference.Seo_Heavy * 1.01
+                    "Difference_SearchRT_FittedRT_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Heavy) (abs reference.Difference_SearchRT_FittedRT_Heavy)
+                    "KLDiv_CorrectedObserved_Theoretical_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Heavy reference.KLDiv_CorrectedObserved_Theoretical_Heavy
+                    "KLDiv_Observed_Theoretical_Heavy",
+                        nanCasesForUnlabledData 0.9 1.1 test.KLDiv_Observed_Theoretical_Heavy reference.KLDiv_Observed_Theoretical_Heavy
+                    "Correlation_Light_Heavy",
+                        nanCasesForUnlabledData 0.99 1.01 test.Correlation_Light_Heavy reference.Correlation_Light_Heavy
+                    "AlignmentQValue",
+                        test.AlignmentQValue = 0.
+                    "QuantificationSource",
+                        test.QuantificationSource = reference.QuantificationSource
+                    "IonMobility",
+                        nanCasesForUnlabledData 0.99 1.01 test.IonMobility reference.IonMobility
+                    "IonMobilityCentre",
+                        nanCasesForUnlabledData 0.999999 1.000001 test.IonMobilityCentre reference.IonMobilityCentre
+                |]
+            ) referenceQuantTIMs testQuantTIMs
+            |> Array.collect (
+                Array.filter (fun (field,equal) -> equal = false)
+            )
+            |> Array.distinct
+            |> Array.map fst
+        if unequalFields |> Array.isEmpty then true , ""
+        else false, unequalFields |> String.concat ";"
+    compare, fields
+
 [<Tests>]
 let pipelineTests =
     testList "Pipeline" [
@@ -604,6 +789,61 @@ let pipelineTests =
             File.Delete (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/minimal_log.txt")
             File.Delete (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/PeptideSpectrumMatchingTIMs_log.txt")
             Expect.isTrue compare "PSMs are different"
+
+        testCase "PeptideSpectrumMatchingTIMsSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PeptideSpectrumMatching/in/Minimal.db"
+            let mzlite = relToDirectory "../../../data/PeptideSpectrumMatching/in/minimal.mzlite"
+            let psmParams = relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/in/defaultParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzlite, Path.Combine(folder, "a.mzlite"))
+                File.Copy(mzlite, Path.Combine(folder, "b.mzlite"))
+                let broken = Path.Combine(folder, "c.mzlite")
+                File.Copy(mzlite, broken)
+                do
+                    use cn = new SQLiteConnection(sprintf "Data Source=%s;Pooling=False" broken)
+                    cn.Open()
+                    use cmd = new SQLiteCommand("ALTER TABLE Spectrum RENAME COLUMN Description TO BrokenDescription", cn)
+                    cmd.ExecuteNonQuery() |> ignore
+                let outDirectory = Path.Combine(folder, "out")
+                // the broken file comes first and the files run one at a time, so the others only pass when a failed file does not stop the run
+                let exitCode, output =
+                    runDotNetResult (sprintf "%s -i %s %s %s -o %s -p %s -d %s -c 1 -s 2 -k" (toolDll "PeptideSpectrumMatchingTIMs") broken (Path.Combine(folder, "a.mzlite")) (Path.Combine(folder, "b.mzlite")) outDirectory psmParams db) baseDir
+                Expect.notEqual exitCode 0 "a broken file gives a non-zero exit code"
+                Expect.stringContains output "c.mzlite" "the error names the broken file"
+                let log = File.ReadAllText (Path.Combine(outDirectory, "PeptideSpectrumMatchingTIMs_log.txt"))
+                Expect.stringContains log "SQL logic error" "the log file holds the exception of the broken file"
+                for run in [ "a"; "b" ] do
+                    Expect.isTrue
+                        (tsvFilesEqual 1e-6
+                            (relToDirectory "../../../data/PeptideSpectrumMatchingTIMs/out/minimalReference.psm")
+                            (Path.Combine(outDirectory, run + ".psm")))
+                        (sprintf "%s.psm is different from the reference" run)
+            finally
+                try deleteDirectory folder with _ -> ()
+
+        testCase "PeptideSpectrumMatchingSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PeptideSpectrumMatching/in/Minimal.db"
+            let mzlite = relToDirectory "../../../data/PeptideSpectrumMatching/in/minimal.mzlite"
+            let psmParams = relToDirectory "../../../data/PeptideSpectrumMatching/in/defaultParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzlite, Path.Combine(folder, "a.mzlite"))
+                File.Copy(mzlite, Path.Combine(folder, "b.mzlite"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -o %s -p %s -d %s -c 2" (toolDll "PeptideSpectrumMatching") folder outDirectory psmParams db) baseDir
+                for run in [ "a"; "b" ] do
+                    Expect.isTrue
+                        (tsvFilesEqual 1e-6
+                            (relToDirectory "../../../data/PeptideSpectrumMatching/out/minimalReference.psm")
+                            (Path.Combine(outDirectory, run + ".psm")))
+                        (sprintf "%s.psm is different from the reference" run)
+            finally
+                try deleteDirectory folder with _ -> ()
 
         testCase "PeptideSpectrumMatchingTIMsIonMobility" <| fun _ ->
             let relToDirectory = getRelativePath baseDir
@@ -749,94 +989,36 @@ let pipelineTests =
             | _ -> ()
             // run tool
             runDotNet (sprintf "%s -i %s -ii %s -o %s -p %s -d %s -dc" quantExe mzlite qpsm outDirectory quantParams db) baseDir
-            let referenceQuant =
-                let quantPath = relToDirectory "../../../data/PSMBasedQuantification/out/minimalReference.quant"
-                FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(quantPath,'\t',false,1)
-                |> Array.ofSeq
-            let testQuant =
-                let quantPath = relToDirectory "../../../data/PSMBasedQuantification/out/minimal.quant"
-                FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(quantPath,'\t',false,1)
-                |> Array.ofSeq
-            let nanCasesForUnlabledData lowerLimit upperLimit actual reference = 
-                if Double.IsNaN actual && Double.IsNaN reference  then 
-                    true
-                elif Double.IsNaN actual || Double.IsNaN reference then
-                    false
-                else 
-                    actual >= reference * lowerLimit &&
-                    actual <= reference * upperLimit
-            let compare,fields = 
-                let unequalFields =
-                    Array.map2 (fun (reference: ProteomIQon.Dto.QuantificationResult) (test: ProteomIQon.Dto.QuantificationResult) ->
-                        [|
-                            "StringSequence",
-                                test.StringSequence = reference.StringSequence
-                            "GlobalMod",
-                                test.GlobalMod = reference.GlobalMod
-                            "Charge",
-                                test.Charge = reference.Charge
-                            "PepSequenceID",
-                                test.PepSequenceID = reference.PepSequenceID
-                            "ModSequenceID",
-                                test.ModSequenceID = reference.ModSequenceID
-                            "PrecursorMZ",
-                                nanCasesForUnlabledData 0.999999 1.000001 test.PrecursorMZ reference.PrecursorMZ
-                            "MeasuredMass",
-                                nanCasesForUnlabledData 0.99 1.01 test.MeasuredMass reference.MeasuredMass
-                            "TheoMass"
-                                ,test.TheoMass = reference.TheoMass
-                            "AbsDeltaMass",
-                                nanCasesForUnlabledData 0.7 1.3 test.AbsDeltaMass reference.AbsDeltaMass
-                            "ProteinNames",
-                                test.ProteinNames = reference.ProteinNames
-                            "QuantMz_Light",
-                                nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Light reference.QuantMz_Light
-                            "Quant_Light",
-                                nanCasesForUnlabledData 0.99 1.01 test.Quant_Light reference.Quant_Light
-                            "MeasuredApex_Light",
-                                nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Light reference.MeasuredApex_Light
-                            //"Seo_Light",
-                            //    test.Seo_Light >= reference.Seo_Light * 0.99 &&
-                            //    test.Seo_Light <= reference.Seo_Light * 1.01
-                            "Difference_SearchRT_FittedRT_Light",
-                                nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Light) (abs reference.Difference_SearchRT_FittedRT_Light)
-                            "KLDiv_CorrectedObserved_Theoretical_Light",
-                                nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Light reference.KLDiv_CorrectedObserved_Theoretical_Light
-                            "KLDiv_Observed_Theoretical_Light",
-                                nanCasesForUnlabledData 0.99 1.01 test.KLDiv_Observed_Theoretical_Light reference.KLDiv_Observed_Theoretical_Light
-                            "QuantMz_Heavy",
-                                nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Heavy reference.QuantMz_Heavy
-                            "Quant_Heavy",
-                                nanCasesForUnlabledData 0.99 1.01 test.Quant_Heavy reference.Quant_Heavy
-                            "MeasuredApex_Heavy",
-                                nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Heavy reference.MeasuredApex_Heavy
-                            //"Seo_Heavy",
-                            //    test.Seo_Heavy >= reference.Seo_Heavy * 0.99 &&
-                            //    test.Seo_Heavy <= reference.Seo_Heavy * 1.01
-                            "Difference_SearchRT_FittedRT_Heavy",
-                                nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Heavy) (abs reference.Difference_SearchRT_FittedRT_Heavy)
-                            "KLDiv_CorrectedObserved_Theoretical_Heavy",
-                                nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Heavy reference.KLDiv_CorrectedObserved_Theoretical_Heavy
-                            "KLDiv_Observed_Theoretical_Heavy",
-                                nanCasesForUnlabledData 0.9 1.1 test.KLDiv_Observed_Theoretical_Heavy reference.KLDiv_Observed_Theoretical_Heavy
-                            "Correlation_Light_Heavy",
-                                nanCasesForUnlabledData 0.99 1.01 test.Correlation_Light_Heavy reference.Correlation_Light_Heavy
-                            "AlignmentQValue",
-                                test.AlignmentQValue = 0.
-                            "QuantificationSource",
-                                test.QuantificationSource = reference.QuantificationSource
-                            "IonMobilityCentre",
-                                nanCasesForUnlabledData 0.999999 1.000001 test.IonMobilityCentre reference.IonMobilityCentre
-                        |]
-                    ) referenceQuant testQuant
-                    |> Array.collect (
-                        Array.filter (fun (field,equal) -> equal = false)
-                    )
-                    |> Array.distinct
-                    |> Array.map fst
-                if unequalFields |> Array.isEmpty then true , ""
-                else false, unequalFields |> String.concat ";"
+            let compare, fields =
+                quantsMatchReference
+                    (relToDirectory "../../../data/PSMBasedQuantification/out/minimalReference.quant")
+                    (relToDirectory "../../../data/PSMBasedQuantification/out/minimal.quant")
             Expect.isTrue compare (sprintf "Quants are different in the following fields: %s" fields)
+        testCase "PSMBasedQuantificationSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PSMBasedQuantification/in/Minimal.db"
+            let qpsm = relToDirectory "../../../data/PSMBasedQuantification/in/minimal.qpsm"
+            let mzlite = relToDirectory "../../../data/PSMBasedQuantification/in/minimal.mzlite"
+            let quantParams = relToDirectory "../../../data/PSMBasedQuantification/in/QuantificationParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            try
+                for run in [ "a"; "b" ] do
+                    Directory.CreateDirectory(Path.Combine(folder, "mzlite")) |> ignore
+                    Directory.CreateDirectory(Path.Combine(folder, "qpsm")) |> ignore
+                    File.Copy(mzlite, Path.Combine(folder, "mzlite", run + ".mzlite"))
+                    File.Copy(qpsm, Path.Combine(folder, "qpsm", run + ".qpsm"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -ii %s -o %s -p %s -d %s -c 2 -mf" (toolDll "PSMBasedQuantification") (Path.Combine(folder, "mzlite")) (Path.Combine(folder, "qpsm")) outDirectory quantParams db) baseDir
+                for run in [ "a"; "b" ] do
+                    let matches, fields =
+                        quantsMatchReference
+                            (relToDirectory "../../../data/PSMBasedQuantification/out/minimalReference.quant")
+                            (Path.Combine(outDirectory, run + ".quant"))
+                    Expect.isTrue matches (sprintf "%s.quant is different from the reference in the fields: %s" run fields)
+            finally
+                try deleteDirectory folder with _ -> ()
+        |> testSequenced
+
         testCase "PSMStatisticsStoreIsotopePatternsFalse" <| fun _ ->
             let relToDirectory = getRelativePath baseDir
             let original = relToDirectory "../../../data/PSMStatistics/in/MinimalFixed.db"
@@ -871,6 +1053,7 @@ let pipelineTests =
             let psmStatsExe = toolDll "PSMStatistics"
             runDotNet (sprintf "%s -i %s -o %s -p %s -d %s -c 2" psmStatsExe inDirectory outDirectory (relToDirectory "../../../data/PSMStatistics/in/pSMStatisticsParamsFixed.json") db) baseDir
             let stored, computed, requests = isotopePatternCounts db (Path.Combine(outDirectory, "a.qpsm"))
+            let qpsmsEqual = fileBytes (Path.Combine(outDirectory, "a.qpsm")) = fileBytes (Path.Combine(outDirectory, "b.qpsm"))
             let rows =
                 use cn = new SQLiteConnection(sprintf "Data Source=%s;Version=3" db)
                 cn.Open()
@@ -881,6 +1064,7 @@ let pipelineTests =
             Expect.isGreaterThan requests 0 "the .qpsm holds ions"
             Expect.equal (stored, computed) (requests, 0) "the data base holds the patterns of the ions"
             Expect.equal rows requests "each pattern is stored once"
+            Expect.isTrue qpsmsEqual "the two copies of the input give the same .qpsm"
 
         // sequenced, as the tools lock the data bases they read and the runs compare the CPU bound tools
         isotopePatternEquivalenceCase "PSMBasedQuantificationIsotopePatterns" "PSMBasedQuantification" "PSMBasedQuantification" "QuantificationParams.json" secondDerivativeParams true |> testSequenced
@@ -940,101 +1124,10 @@ let pipelineTests =
                 | _ -> ()
                 // run tool
                 runDotNet (sprintf "%s -i %s -ii %s -o %s -p %s -d %s -dc" quantTIMsExe mzlite qpsm outDirectory quantParamsTIMs db) baseDir
-                let referenceQuantTIMs =
-                    let quantPath = relToDirectory "../../../data/PSMBasedQuantificationTIMs/out/" + referenceFile
-                    FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(quantPath,'\t',false,1)
-                    |> Array.ofSeq
-                let testQuantTIMs =
-                    let quantPath = Path.Combine(outDirectory, "minimal.quant")
-                    FSharpAux.IO.SchemaReader.Csv.CsvReader<ProteomIQon.Dto.QuantificationResult>().ReadFile(quantPath,'\t',false,1)
-                    |> Array.ofSeq
-                let nanCasesForUnlabledData lowerLimit upperLimit actual reference = 
-                    if Double.IsNaN actual && Double.IsNaN reference  then 
-                        true
-                    elif Double.IsNaN actual || Double.IsNaN reference then
-                        false
-                    else 
-                        actual >= reference * lowerLimit &&
-                        actual <= reference * upperLimit
-                let compare,fields = 
-                    let unequalFields =
-                        Array.map2 (fun (reference: ProteomIQon.Dto.QuantificationResult) (test: ProteomIQon.Dto.QuantificationResult) ->
-                            [|
-                                "StringSequence",
-                                    test.StringSequence = reference.StringSequence
-                                "GlobalMod",
-                                    test.GlobalMod = reference.GlobalMod
-                                "Charge",
-                                    test.Charge = reference.Charge
-                                "PepSequenceID",
-                                    test.PepSequenceID = reference.PepSequenceID
-                                "ModSequenceID",
-                                    test.ModSequenceID = reference.ModSequenceID
-                                "PrecursorMZ",
-                                    nanCasesForUnlabledData 0.999999 1.000001 test.PrecursorMZ reference.PrecursorMZ
-                                "MeasuredMass",
-                                    nanCasesForUnlabledData 0.99 1.01 test.MeasuredMass reference.MeasuredMass
-                                "TheoMass"
-                                    ,test.TheoMass = reference.TheoMass
-                                "AbsDeltaMass",
-                                    nanCasesForUnlabledData 0.7 1.3 test.AbsDeltaMass reference.AbsDeltaMass
-                                "MeanPercolatorScore",
-                                    nanCasesForUnlabledData 0.99 1.01 test.MeanPercolatorScore reference.MeanPercolatorScore
-                                "QValue",
-                                    nanCasesForUnlabledData 0.99 1.01 test.QValue reference.QValue
-                                "PEPValue",
-                                    nanCasesForUnlabledData 0.99 1.01 test.PEPValue reference.PEPValue
-                                "ProteinNames",
-                                    test.ProteinNames = reference.ProteinNames
-                                "QuantMz_Light",
-                                    nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Light reference.QuantMz_Light
-                                "Quant_Light",
-                                    nanCasesForUnlabledData 0.99 1.01 test.Quant_Light reference.Quant_Light
-                                "MeasuredApex_Light",
-                                    nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Light reference.MeasuredApex_Light
-                                //"Seo_Light",
-                                //    test.Seo_Light >= reference.Seo_Light * 0.99 &&
-                                //    test.Seo_Light <= reference.Seo_Light * 1.01
-                                "Difference_SearchRT_FittedRT_Light",
-                                    nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Light) (abs reference.Difference_SearchRT_FittedRT_Light)
-                                "KLDiv_CorrectedObserved_Theoretical_Light",
-                                    nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Light reference.KLDiv_CorrectedObserved_Theoretical_Light
-                                "KLDiv_Observed_Theoretical_Light",
-                                    nanCasesForUnlabledData 0.99 1.01 test.KLDiv_Observed_Theoretical_Light reference.KLDiv_Observed_Theoretical_Light
-                                "QuantMz_Heavy",
-                                    nanCasesForUnlabledData 0.999999 1.000001 test.QuantMz_Heavy reference.QuantMz_Heavy
-                                "Quant_Heavy",
-                                    nanCasesForUnlabledData 0.99 1.01 test.Quant_Heavy reference.Quant_Heavy
-                                "MeasuredApex_Heavy",
-                                    nanCasesForUnlabledData 0.99 1.01 test.MeasuredApex_Heavy reference.MeasuredApex_Heavy
-                                //"Seo_Heavy",
-                                //    test.Seo_Heavy >= reference.Seo_Heavy * 0.99 &&
-                                //    test.Seo_Heavy <= reference.Seo_Heavy * 1.01
-                                "Difference_SearchRT_FittedRT_Heavy",
-                                    nanCasesForUnlabledData 0.9 1.1 (abs test.Difference_SearchRT_FittedRT_Heavy) (abs reference.Difference_SearchRT_FittedRT_Heavy)
-                                "KLDiv_CorrectedObserved_Theoretical_Heavy",
-                                    nanCasesForUnlabledData 0.9 1.1 test.KLDiv_CorrectedObserved_Theoretical_Heavy reference.KLDiv_CorrectedObserved_Theoretical_Heavy
-                                "KLDiv_Observed_Theoretical_Heavy",
-                                    nanCasesForUnlabledData 0.9 1.1 test.KLDiv_Observed_Theoretical_Heavy reference.KLDiv_Observed_Theoretical_Heavy
-                                "Correlation_Light_Heavy",
-                                    nanCasesForUnlabledData 0.99 1.01 test.Correlation_Light_Heavy reference.Correlation_Light_Heavy
-                                "AlignmentQValue",
-                                    test.AlignmentQValue = 0.
-                                "QuantificationSource",
-                                    test.QuantificationSource = reference.QuantificationSource
-                                "IonMobility",
-                                    nanCasesForUnlabledData 0.99 1.01 test.IonMobility reference.IonMobility
-                                "IonMobilityCentre",
-                                    nanCasesForUnlabledData 0.999999 1.000001 test.IonMobilityCentre reference.IonMobilityCentre
-                            |]
-                        ) referenceQuantTIMs testQuantTIMs
-                        |> Array.collect (
-                            Array.filter (fun (field,equal) -> equal = false)
-                        )
-                        |> Array.distinct
-                        |> Array.map fst
-                    if unequalFields |> Array.isEmpty then true , ""
-                    else false, unequalFields |> String.concat ";"
+                let compare, fields =
+                    quantsTIMsMatchReference
+                        (relToDirectory "../../../data/PSMBasedQuantificationTIMs/out/" + referenceFile)
+                        (Path.Combine(outDirectory, "minimal.quant"))
                 Expect.isTrue compare (sprintf "Quants are different in the following fields: %s" fields)
 
         // sequenced, as both read minimal.mzlite, which the tool locks
@@ -1043,7 +1136,31 @@ let pipelineTests =
         quantTIMsCase "PSMBasedQuantificationTIMsWavelet" "QuantificationTIMsWaveletParams.json" "/wavelet" "minimalWaveletReference.quant" |> testSequenced
         // wavelet path with N15 labeling and Zero border padding (deterministic), in its own folder
         quantTIMsCase "PSMBasedQuantificationTIMsWaveletLabeled" "QuantificationTIMsWaveletLabeledParams.json" "/waveletLabeled" "minimalWaveletLabeledReference.quant" |> testSequenced
+        testCase "PSMBasedQuantificationTIMsSeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let db = relToDirectory "../../../data/PSMBasedQuantificationTIMs/in/minimal.db"
+            let qpsm = relToDirectory "../../../data/PSMBasedQuantificationTIMs/in/minimal.qpsm"
+            let mzlite = relToDirectory "../../../data/PSMBasedQuantificationTIMs/in/minimal.mzlite"
+            let quantParams = relToDirectory "../../../data/PSMBasedQuantificationTIMs/in/QuantificationTIMsWaveletParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            try
+                for run in [ "a"; "b" ] do
+                    Directory.CreateDirectory(Path.Combine(folder, "mzlite")) |> ignore
+                    Directory.CreateDirectory(Path.Combine(folder, "qpsm")) |> ignore
+                    File.Copy(mzlite, Path.Combine(folder, "mzlite", run + ".mzlite"))
+                    File.Copy(qpsm, Path.Combine(folder, "qpsm", run + ".qpsm"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -ii %s -o %s -p %s -d %s -c 2 -mf" (toolDll "PSMBasedQuantificationTIMs") (Path.Combine(folder, "mzlite")) (Path.Combine(folder, "qpsm")) outDirectory quantParams db) baseDir
+                for run in [ "a"; "b" ] do
+                    let matches, fields =
+                        quantsTIMsMatchReference
+                            (relToDirectory "../../../data/PSMBasedQuantificationTIMs/out/minimalWaveletReference.quant")
+                            (Path.Combine(outDirectory, run + ".quant"))
+                    Expect.isTrue matches (sprintf "%s.quant is different from the reference in the fields: %s" run fields)
+            finally
+                try deleteDirectory folder with _ -> ()
             
+        |> testSequenced
 
         testCase "QuantBasedAlignment" <| fun _ ->
             let relToDirectory = getRelativePath baseDir
@@ -1085,6 +1202,28 @@ let pipelineTests =
                 Expect.equal (peaks |> Array.map (fun p -> p.Mz)) s.Mz (sprintf "%s: m/z" s.ID)
                 Expect.equal (peaks |> Array.map (fun p -> p.Intensity)) s.Intensity (sprintf "%s: intensities" s.ID)
                 Expect.equal (peaks |> Array.map (fun p -> p.IonMobility)) (s.IonMobility |> Array.map Some) (sprintf "%s: ion mobilities" s.ID)
+
+        testCase "MzMLToMzLiteIonMobilitySeveralFiles" <| fun _ ->
+            let relToDirectory = getRelativePath baseDir
+            let mzML = relToDirectory "../../../data/MzMLToMzLiteIonMobility/in/minimal.mzML"
+            let convParams = relToDirectory "../../../data/MzMLToMzLiteIonMobility/in/mzMLToMzLiteParams.json"
+            let folder = Path.Combine(Path.GetTempPath(), sprintf "severalfiles_%s" (Guid.NewGuid().ToString "N"))
+            Directory.CreateDirectory folder |> ignore
+            try
+                File.Copy(mzML, Path.Combine(folder, "a.mzML"))
+                File.Copy(mzML, Path.Combine(folder, "b.mzML"))
+                let outDirectory = Path.Combine(folder, "out")
+                runDotNet (sprintf "%s -i %s -o %s -p %s -c 2" (toolDll "MzMLToMzLiteIonMobility") folder outDirectory convParams) baseDir
+                let expected = readMzMLSpectra mzML
+                for run in [ "a"; "b" ] do
+                    let converted = readMzliteSpectra (Path.Combine(outDirectory, run + ".mzlite"))
+                    Expect.equal (converted |> Map.keys |> Set.ofSeq) (expected |> Array.map (fun s -> s.ID) |> Set.ofArray) (sprintf "%s.mzlite holds the spectra of the mzML" run)
+                    for s in expected do
+                        let msLevel, _, _, precursorMz, peaks = converted.[s.ID]
+                        Expect.equal msLevel s.MsLevel (sprintf "%s %s: MS level" run s.ID)
+                        Expect.equal (peaks |> Array.map (fun p -> p.Mz)) s.Mz (sprintf "%s %s: m/z" run s.ID)
+            finally
+                try deleteDirectory folder with _ -> ()
 
         testCase "AlignmentBasedQuantification" <| fun _ ->
             // label-free runs without ion mobility and with fewer than 200 clean overlap ions each, so the fixed score chooses the candidates
