@@ -174,50 +174,7 @@ The output folder also contains `PeptideSpectrumMatchingTIMs_log.txt` and one `<
 
 **Downstream compatibility:** [PSMStatistics](./psm-statistics.md) reads it directly and uses `Hyperscore` and `Expectscore` when they are present. [PSMBasedQuantificationTIMs](./psm-based-quantification-tims.md) reads the resulting `.qpsm` and retrieves ion mobility from the corresponding spectra in the `.mzlite` file.
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: BioFSharp.Mz, 0.2.4"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open BioFSharp.Mz
-open ProteomIQon
-
-let andromedaParams : Domain.AndromedaParams =
-    {
-        PMinPMax                = 4, 10
-        MatchingIonTolerancePPM = 100.0
-    }
-
-let peptideSpectrumMatchingTIMsParams : Dto.PeptideSpectrumMatchingTIMsParams =
-    {
-        PrecursorTolerancePPM  = 20.0
-        FragmentTolerancePPM   = 20.0
-        IsotopeErrors          = [0; 1; 2]
-        MaxFragmentCharge      = 2
-        FallbackChargeStates   = [2; 3]
-        TopNPeaks               = 150
-        MinimumPeakRatio        = 0.01
-        RemovePrecursorRange    = 1.5
-        Deisotope               = true
-        MinimumPeaks            = 15
-        MinMatchedFragments     = 4
-        MinFragmentsModelling   = 1
-        ReportedHitsPerLabel    = 10
-        FragmentIndexBinWidth   = 0.01
-        nTerminalSeries         = NTerminalSeries.B
-        cTerminalSeries         = CTerminalSeries.Y
-        Andromeda               = andromedaParams
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "peptideSpectrumMatchingTIMsParams.json")
-
-Json.serializeAndWrite outputPath peptideSpectrumMatchingTIMsParams
-```
 
 ## Installing and executing the tool
 

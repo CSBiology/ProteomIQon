@@ -182,55 +182,7 @@ Alignment scores and associated q-values
 |IonMobility | Ion mobility of the identifications, weighted by their matched fragment intensity, NaN without ion mobility |
 | IonMobilityCentre | Ion mobility the XIC of the row is summed around, NaN without an ion mobility window |
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: FSharp.Stats, 0.6.0"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-open FSharp.Stats.Signal
-
-let waveletParams : WaveletParameters =
-    {
-        Borderpadding          = None
-        BorderPadMethod        = Padding.BorderPaddingMethod.Random
-        InternalPaddingMethod  = Padding.InternalPaddingMethod.LinearInterpolation
-        HugeGapPaddingMethod   = Padding.HugeGapPaddingMethod.Zero
-        HugeGapPaddingDistance = 100.
-        MinPeakDistance        = Some 0.1
-        MinPeakLength          = Some 0.1
-        MaxPeakLength          = 1.5
-        NoiseQuantile          = 0.01
-        MinSNR                 = 0.01
-    }
-
-let quantificationParams : Dto.QuantificationParams =
-    {
-        PerformLabeledQuantification = Labeling.N15Labeling
-        XicExtraction =
-            {
-                ScanTimeWindow = 2.
-                MzWindow_Da    = Window.Estimate
-                XicProcessing  = XicProcessing.Wavelet waveletParams
-                TopKPSMs       = None
-                IonMobilityWindow = Window.Fixed 0.05
-            }
-        BaseLineCorrection = Some { MaxIterations = 10; Lambda = 6; P = 0.05 }
-        QualityFilterLog2Limit = 2.
-        CentrePSMs = 3
-        RequirePeakAtScanTime = true
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "QuantificationParams.json")
-
-Json.serializeAndWrite outputPath quantificationParams
-```
 
 ## Installing and executing the tool
 

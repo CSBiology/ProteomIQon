@@ -75,31 +75,7 @@ The generated mzlite is read by [PeptideSpectrumMatching](./peptide-spectrum-mat
 
 - The default file is [mzMLToMzLiteParams.json](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/mzMLToMzLiteParams.json). A file with wavelet centroiding on both levels is [TIMsMzMLtoMzLiteParams.json](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/TIMsMzMLtoMzLiteParams.json).
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-
-let mzMLToMzLiteParams : Dto.MzMLtoMzLiteParams =
-    {
-        Compress           = Compression.NoCompression
-        StartRetentionTime = None
-        EndRetentionTime   = None
-        MS1PeakPicking     = PeakPicking.ProfilePeaks
-        MS2PeakPicking     = PeakPicking.ProfilePeaks
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "mzMLToMzLiteParams.json")
-
-Json.serializeAndWrite outputPath mzMLToMzLiteParams
-```
 
 ## Installing and executing the tool
 

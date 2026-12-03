@@ -141,48 +141,7 @@ These columns share the output layout with [PeptideSpectrumMatchingTIMs](./pepti
 
 The output folder also contains `PeptideSpectrumMatching_log.txt` and one `<run>_log.txt` for each run.
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: BioFSharp.Mz, 0.2.4"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open BioFSharp.Mz
-open ProteomIQon
-
-let chargeDetermParams : ChargeState.ChargeDetermParams =
-    {
-        ExpectedMinimalCharge = 2
-        ExpectedMaximumCharge = 5
-        Width                 = 1.1
-        MinIntensity          = 0.15
-        DeltaMinIntensity     = 0.3
-        NrOfRndSpectra        = 10000
-    }
-
-let andromedaParams : Domain.AndromedaParams =
-    {
-        PMinPMax                = 4, 10
-        MatchingIonTolerancePPM = 100.0
-    }
-
-let peptideSpectrumMatchingParams : Dto.PeptideSpectrumMatchingParams =
-    {
-        ChargeStateDeterminationParams = chargeDetermParams
-        LookUpPPM                      = 30.0
-        nTerminalSeries                = NTerminalSeries.B
-        cTerminalSeries                = CTerminalSeries.Y
-        Andromeda                      = andromedaParams
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "peptideSpectrumMatchingParams.json")
-
-Json.serializeAndWrite outputPath peptideSpectrumMatchingParams
-```
 
 ## Installing and executing the tool
 

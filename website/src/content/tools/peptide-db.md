@@ -69,40 +69,6 @@ These inputs are needed to execute the tool:
 - The available modifications are the cases of `ProteomIQon.Modification`, for example `Modification.Carbamidomethyl'Cys'` or `Modification.Phosphorylation'Ser'Thr'Tyr'`.
 - The default file is [peptideDBParams.json](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/peptideDBParams.json). The [Thermo preset](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/peptideDBParamsThermo.json) includes carbamidomethylation as a variable modification.
 
-## Parameter generation
-
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: BioFSharp.Mz, 0.2.4"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open BioFSharp.Mz.SearchDB
-open ProteomIQon
-
-let peptideDBParams : Dto.PeptideDBParams =
-    {
-        Name                       = "AraTest"
-        ParseProteinIDRegexPattern = "id"
-        Protease                   = Protease.Trypsin
-        MinMissedCleavages         = 0
-        MaxMissedCleavages         = 2
-        MaxMass                    = 15000.0
-        MinPepLength               = 6
-        MaxPepLength               = 65
-        IsotopicMod                = [IsotopicMod.N15]
-        MassMode                   = MassMode.Monoisotopic
-        FixedMods                  = []
-        VariableMods               = [Modification.Oxidation'Met'; Modification.Acetylation'ProtNTerm']
-        VarModThreshold            = 4
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "peptideDBParams.json")
-
-Json.serializeAndWrite outputPath peptideDBParams
-```
 
 ## Installing and executing the tool
 

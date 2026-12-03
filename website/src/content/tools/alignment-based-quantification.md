@@ -146,59 +146,7 @@ The tool overwrites its `.quant` and `.alignfeatures` outputs for the run. If de
 
 For timsTOF runs, [AlignmentBasedQuantificationTIMsParams.json](https://github.com/CSBiology/ProteomIQon/blob/main/src/ProteomIQon/defaultParams/AlignmentBasedQuantificationTIMsParams.json) sets the m/z half width to `Window.Fixed 0.008` Da and the ion mobility half width to `Window.Fixed 0.025` in 1/K0. These match the defaults in [PSMBasedQuantificationTIMs](./psm-based-quantification-tims.md). Suitable windows depend on the instrument and acquisition method.
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: FSharp.Stats, 0.6.0"
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-open FSharp.Stats.Signal
-
-let waveletParams : WaveletParameters =
-    {
-        Borderpadding          = None
-        BorderPadMethod        = Padding.BorderPaddingMethod.Zero
-        InternalPaddingMethod  = Padding.InternalPaddingMethod.LinearInterpolation
-        HugeGapPaddingMethod   = Padding.HugeGapPaddingMethod.Zero
-        HugeGapPaddingDistance = 100.
-        MinPeakDistance        = None
-        MinPeakLength          = Some 0.1
-        MaxPeakLength          = 1.5
-        NoiseQuantile          = 0.01
-        MinSNR                 = 0.01
-    }
-
-let alignmentBasedQuantificationParams : Dto.AlignmentBasedQuantificationParams =
-    {
-        // Labeling.Unlabeled for label-free data
-        PerformLabeledQuantification = Labeling.N15Labeling
-        XicExtraction =
-            {
-                ScanTimeWindow = 2.
-                MzWindow_Da    = Window.Estimate
-                XicProcessing  = XicProcessing.Wavelet waveletParams
-                TopKPSMs       = None
-                IonMobilityWindow = Window.Estimate
-            }
-        BaseLineCorrection     = Some { MaxIterations = 10; Lambda = 6; P = 0.05 }
-        MinScanTimeWindow      = 1.
-        ScanTimeWindowSdFactor = 8.
-        DecoyFraction          = 0.2
-        Seed                   = 1
-        RequirePeakAtScanTime  = true
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath =
-    System.IO.Path.Combine(System.IO.Path.GetTempPath(), "AlignmentBasedQuantificationParams.json")
-
-Json.serializeAndWrite outputPath alignmentBasedQuantificationParams
-```
 
 ## Running the tool 
 

@@ -160,40 +160,7 @@ Model score, FDR and posterior error probability
 | `QValue` | Q-value of `ModelScore`. `NaN` with `Threshold.Fixed`. |
 | `PEPValue` | Posterior error probability of `ModelScore`. `NaN` with `Threshold.Fixed`. |
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open ProteomIQon
-open ProteomIQon.Domain
-
-let psmStatisticsParams : Dto.PSMStatisticsParams =
-    {
-        Threshold =
-            Threshold.Estimate
-                {
-                    QValueThreshold                  = 0.01
-                    PepValueThreshold                = 1.0
-                    MaxIterations                    = 15
-                    MinimumIncreaseBetweenIterations = 0.005
-                    PepValueFittingMethod            = PepValueFittingMethod.IRLS
-                    CrossValidation                  = true
-                    RetentionTimeFeature             = true
-                }
-        ParseProteinIDRegexPattern = "id"
-        KeepTemporaryFiles         = true
-        StoreIsotopePatterns       = true
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "pSMStatisticsParams.json")
-
-Json.serializeAndWrite outputPath psmStatisticsParams
-```
 
 ## Installing and executing the tool
 

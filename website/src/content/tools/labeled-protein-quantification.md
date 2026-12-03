@@ -166,47 +166,7 @@ Two additional files are written to the output directory:
 | `LabeledProteinQuantification_log.txt` | Log messages from the protein quantification tool. |
 | `LabeledQuantification_log.txt` | Additional log messages from the labeled quantification process. |
 
-## Parameter generation
 
-From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
-
-```fsharp
-#r "nuget: Newtonsoft.Json, 13.0.4"
-#r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
-
-open System.IO
-open ProteomIQon
-
-// Used for the first step and the protein step of the default file: no transform, no filters, mean of light, heavy and ratio.
-let meanOfAll : Common.LabeledProteinQuantification.AggregationParams =
-    {
-        LabeledTransform     = None
-        LabeledSingleFilters = None
-        LabeledGroupFilters  = None
-        LabeledAggregation   =
-            {
-                Light = NumericAggregation.Mean
-                Heavy = NumericAggregation.Mean
-                Ratio = NumericAggregation.Mean
-            }
-    }
-
-let labeledQuantificationParams : Dto.LabeledQuantificationParams =
-    {
-        Correlation_Light_Heavy_Threshold  = None
-        Alignment_QValue                   = Some 0.05
-        ModificationFilter                 = UseModifiedPeptides.All
-        AggregateGlobalModificationsParams = meanOfAll
-        AggregatePeptideChargeStatesParams = None
-        AggregateModifiedPeptidesParams    = None
-        AggregateToProteinGroupsParams     = meanOfAll
-    }
-
-// Replace the temp folder with your project folder.
-let outputPath = Path.Combine(Path.GetTempPath(), "LabeledQuantificationParams.json")
-
-Json.serializeAndWrite outputPath labeledQuantificationParams
-```
 
 ## Installing and executing the tool
 
