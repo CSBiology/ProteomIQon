@@ -22,7 +22,8 @@ ProteomIQon uses different open-source libraries. For developers, we recommend e
 
 2. **WorkflowHub**
 
-   You can also find an overview of ProteomIQon on [WorkflowHub](https://workflowhub.org/workflows/2051).
+   You can also find an overview of ProteomIQon on [WorkflowHub](https://workflowhub.org/workflows/2051). The workflow is written in CWL. For more information about CWL you can find here: 
+      - [CWL Documentation](https://www.commonwl.org/user_guide/index.html) 
 
 ## Code of Conduct
 

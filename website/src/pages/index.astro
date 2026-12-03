@@ -9,8 +9,7 @@ const entryPoints = [
 	{ number: '01', title: 'Explore the tools', text: 'Browse each processing step, from mzML conversion to protein inference and quantification.', href: withBase('/tools/'), tone: 'red' },
 	{ number: '02', title: 'Install the pipeline', text: 'Set up the complete pipeline or install individual .NET tools from NuGet.', href: withBase('/guide/installation/'), tone: 'sky' },
 	{ number: '03', title: 'Get started', text: 'Find the first steps for running ProteomIQon as a beginner or advanced user.', href: withBase('/guide/getting-started/'), tone: 'green' },
-	{ number: '04', title: 'Understand the system', text: 'Learn how tools are built, connected, documented and published.', href: withBase('/guide/developer-information/'),  tone: 'orange' },
-	{ number: '05', title: 'Find support', text: 'Report issues, contribute ideas or connect with the people behind the project.', href: withBase('/guide/help/'), tone: 'violet' },
+	{ number: '04', title: 'Find support', text: 'Report issues, contribute ideas or connect with the people behind the project.', href: withBase('/guide/help/'), tone: 'violet' },
 ] as const;
 ---
 
@@ -26,7 +25,7 @@ const entryPoints = [
 			title="Overview."
 			id="entry-title"
 		/>
-		<nav class="documentation-entries grid grid-cols-5 gap-3 max-md:grid-cols-2 max-[520px]:grid-cols-1" aria-label="Documentation sections">
+		<nav class="documentation-entries grid grid-cols-4 gap-3 max-md:grid-cols-2 max-[520px]:grid-cols-1" aria-label="Documentation sections">
 			{entryPoints.map((entry) => <EntryCard {...entry} />)}
 		</nav>
 	</section>
