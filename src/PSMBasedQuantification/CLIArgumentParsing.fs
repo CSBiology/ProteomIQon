@@ -29,6 +29,6 @@ module CLIArgumentParsing =
                 | MatchFiles            -> "If this flag is set the files specified by InstrumentOutput and ScoredPSMs are matched according to their file name, otherwise they are matched by their position in the input lists."
                 | DiagnosticCharts _    -> "Set to save diagnostic charts to the output directory."
                 | ZipCharts _           -> "Set to zip the diagnostic charts."
-                | Parallelism_Level _   -> "Set the number of cores the programm can use. Parallelization occurs on file level. This flag is only of effect if a input directory (-i) is specified."
+                | Parallelism_Level _   -> "Number of files quantified at the same time, each in its own process. Default 1."
                 | Log_Level _           -> "Set the log level."
                 | Verbosity_Level _     -> "Set the verbosity level."

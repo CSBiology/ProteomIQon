@@ -312,12 +312,12 @@ module QuantBasedAlignment =
         for qp in rows do
             match apexOrDropReason qp with
             | Error reason ->
-                logger.Debug (sprintf "Ion not used, %s: %s, GlobalMod %i, charge %i" reason qp.StringSequence qp.GlobalMod qp.Charge)
+                logger.Trace (sprintf "Ion not used, %s: %s, GlobalMod %i, charge %i" reason qp.StringSequence qp.GlobalMod qp.Charge)
                 dropCounts.[reason] <- (match dropCounts.TryGetValue reason with | true, c -> c + 1 | _ -> 1)
             | Ok apex ->
                 let ion = toPeptideIon qp
                 if ions.ContainsKey ion then
-                    logger.Debug (sprintf "Ion has several rows, the last one is used: %s, GlobalMod %i, charge %i" qp.StringSequence qp.GlobalMod qp.Charge)
+                    logger.Trace (sprintf "Ion has several rows, the last one is used: %s, GlobalMod %i, charge %i" qp.StringSequence qp.GlobalMod qp.Charge)
                     duplicates <- duplicates + 1
                 else
                     ionOrder.Add ion
@@ -326,7 +326,7 @@ module QuantBasedAlignment =
             dropCounts
             |> Seq.map (fun kv -> sprintf "%s: %i" kv.Key kv.Value)
             |> String.concat ", "
-        logger.Info (sprintf "%s: %i rows, %i ions used; rows not used: %s; repeated rows of used ions (last one kept): %i" fileName rows.Length ions.Count (if drops = "" then "none" else drops) duplicates)
+        logger.Trace (sprintf "%s: %i rows, %i ions used; rows not used: %s; repeated rows of used ions (last one kept): %i" fileName rows.Length ions.Count (if drops = "" then "none" else drops) duplicates)
         {
             FileName  = fileName
             Ions      = ions
@@ -406,7 +406,7 @@ module QuantBasedAlignment =
         let errors = scanTime.AbsError |> Array.filter isFinite
         let modelError = median errors
         let trimmed = scanTime.Kept |> Array.filter not |> Array.length
-        logger.Info (sprintf "%s: %i shared ions, %i trimmed, k = %i, out-of-fold absolute scan time error median %.4f / p90 %.4f min" pairName shared.Length trimmed scanTime.K modelError (percentile 0.9 errors))
+        logger.Trace (sprintf "%s: %i shared ions, %i trimmed, k = %i, out-of-fold absolute scan time error median %.4f / p90 %.4f min" pairName shared.Length trimmed scanTime.K modelError (percentile 0.9 errors))
         let ionMobility =
             let withIonMobility =
                 [|
@@ -430,7 +430,7 @@ module QuantBasedAlignment =
                 let absErrorIM = Dictionary<PeptideIon,float>(HashIdentity.Structural)
                 ionsIM |> Array.iteri (fun i ion -> absErrorIM.[ion] <- fitIM.AbsError.[i])
                 let errorsIM = fitIM.AbsError |> Array.filter isFinite
-                logger.Info (
+                logger.Trace (
                     sprintf "%s: ion mobility model on %i shared ions, %i trimmed, k = %i, out-of-fold absolute ion mobility error median %.5f / p90 %.5f"
                         pairName ionsIM.Length (fitIM.Kept |> Array.filter not |> Array.length) fitIM.K (median errorsIM) (percentile 0.9 errorsIM)
                     )
@@ -569,14 +569,14 @@ module QuantBasedAlignment =
     /// Aligns all sources to the target and writes the .align and .alignmetric files of the target.
     let alignFiles diagCharts (outputDir:string) (foldOf:Dictionary<int,int>) (sources:QuantFile []) (target:QuantFile) =
         let logger = Logging.createLogger target.FileName
-        logger.Info (sprintf "%s: aligning %i source runs" target.FileName sources.Length)
+        logger.Trace (sprintf "%s: aligning %i source runs" target.FileName sources.Length)
         let pairs =
             sources
             |> Array.choose (alignPair logger foldOf target)
             |> Array.sortBy (fun pair -> pair.ModelError, pair.Source.FileName)
         if pairs.Length = 0 then
             logger.Warn (sprintf "%s: no source run shares at least %i ions with it; no ion is transferred." target.FileName minSharedIons)
-        logger.Info (
+        logger.Trace (
             pairs
             |> Array.map (fun pair -> sprintf "%s (%.4f min)" pair.Source.FileName pair.ModelError)
             |> String.concat ", "
@@ -601,7 +601,7 @@ module QuantBasedAlignment =
         let unusedSourcesOnly = ionsToAlign.Length - transferred.Length - targetOnly
         let overlap = transferred |> Array.filter (fun (ion, _) -> target.Ions.ContainsKey ion) |> Array.length
         let results = transferred |> Array.map snd
-        logger.Info (
+        logger.Trace (
             sprintf "%s: %i ions transferred (%i of them used in the target, %i new), per source: %s; median PredictedScanTimeSd %.4f min; %i with predicted ion mobility; not transferred: %i quantified in the target only, %i only in sources that are not used"
                 target.FileName results.Length overlap (results.Length - overlap)
                 (pairs |> Array.map (fun pair -> sprintf "%s %i" pair.Source.FileName (results |> Array.filter (fun r -> r.SourceFileName = pair.Source.FileName) |> Array.length)) |> String.concat ", ")

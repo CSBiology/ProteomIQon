@@ -31,7 +31,7 @@
     <PackageReference Include="Expecto" Version="10.*" />
     <PackageReference Include="YoloDev.Expecto.TestSdk" Version="0.*" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.*" />
-    <PackageReference Include="BioFSharp.Mz" Version="0.2.3" />
+    <PackageReference Include="BioFSharp.Mz" Version="0.2.4" />
   </ItemGroup>
 
   <!-- Inputs the PeptideSpectrumMatchingTIMs unit tests read from the output folder. -->

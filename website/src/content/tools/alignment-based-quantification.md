@@ -118,7 +118,7 @@ An ion that the run did not quantify itself is not transferred when the PSM base
 - With `DecoyFraction` above 0, `<run>.aligndecoy` holds the decoy transfers: a share of the new ions quantified a second time with `PredictedScanTime` shifted by 4 to 6 minutes, where their own peak is not.
 - A decoy is skipped when the ion's own peak could lie in its XIC. Each row has the `.quant` columns, the shifted `PredictedScanTime` and the `.alignfeatures` feature columns.
 - [AlignmentBasedQuantStatistics](./alignment-based-quant-statistics.md) uses them to estimate how often a peptide ion whose analyte is absent from the run passes the Q-value cutoff. They never enter `<run>.quant`.
-- Logs go to `AlignmentBasedQuantification_log.txt` and one `<run>_log.txt` per run, with the counts of ions per reason at Info level and each peptide ion that was not quantified at Debug level.
+- Logs go to `AlignmentBasedQuantification_log.txt` and one `<run>_log.txt` per run, with the counts of ions per reason and each peptide ion that was not quantified.
 
 The tool overwrites its `.quant` and `.alignfeatures` outputs for the run. If decoy transfers are disabled, it removes an existing `.aligndecoy` for that run.
 

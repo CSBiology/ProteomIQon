@@ -9,16 +9,6 @@ open Argu
 
 module console1 =
 
-    /// Logging.generateConfig sends Trace and Warn to the log file and Info to the console.
-    /// Also send Debug, Info, Error and Fatal to the log file and warnings and errors to the console.
-    let extendLogging () =
-        let config = NLog.LogManager.Configuration
-        config.AddRule(NLog.LogLevel.Debug, NLog.LogLevel.Info, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Error, NLog.LogLevel.Fatal, config.FindTargetByName "file")
-        config.AddRule(NLog.LogLevel.Warn, NLog.LogLevel.Fatal, config.FindTargetByName "console")
-        NLog.LogManager.Configuration <- config
-        NLog.LogManager.ReconfigExistingLoggers()
-
     /// Matches the quant, align and aligned quant files by file name (matchFiles) or by position.
     let matchFiles (logger: NLog.Logger) (matchByName: bool) (quantFiles: string []) (alignFiles: string []) (alignQuantFiles: string []) =
         if matchByName then
@@ -61,7 +51,6 @@ module console1 =
         let c   = results.TryGetResult Parallelism_Level |> Option.defaultValue 1
         Directory.CreateDirectory(outputDir) |> ignore
         Logging.generateConfig outputDir
-        extendLogging ()
         let logger = Logging.createLogger "AlignmentBasedQuantStatistics"
         logger.Info (sprintf "QuantFilePath -i = %A" i)
         logger.Info (sprintf "AlignFilePath -ii = %A" ii)
@@ -72,11 +61,11 @@ module console1 =
         logger.Info (sprintf "OutputFilePath -o = %s" outputDir)
         logger.Info (sprintf "ParamFilePath -p = %s" paramPath)
         logger.Trace (sprintf "CLIArguments: %A" results)
-        try
+        Logging.traceFailure logger (fun () ->
             let p =
                 Json.ReadAndDeserialize<Dto.AlignmentBasedQuantStatisticsParams> paramPath
                 |> Dto.AlignmentBasedQuantStatisticsParams.toDomain
-            logger.Info (sprintf "Parameters: %A" p)
+            logger.Trace (sprintf "Parameters: %A" p)
             if not (p.PositiveRtSdFactor > 0. && p.NegativeRtSdFactor >= p.PositiveRtSdFactor && p.MaxAbsLog2QuantRatio > 0.) then
                 failwith "The parameters need 0 < PositiveRtSdFactor <= NegativeRtSdFactor and MaxAbsLog2QuantRatio > 0."
             if p.NumberOfFolds < 2 then
@@ -104,11 +93,4 @@ module console1 =
             logger.Info (sprintf "%i runs to score, %i runs to learn from, reading on %i cores" scoringRuns.Length learningRuns.Length c)
             scoreRuns dc ts outputDir c p scoringRuns learningRuns
             logger.Info "Done"
-            0
-        with
-        | ex ->
-            let ex = match ex with | :? AggregateException as agg when agg.InnerExceptions.Count = 1 -> agg.InnerExceptions.[0] | _ -> ex
-            logger.Error (sprintf "AlignmentBasedQuantStatistics failed: %s" ex.Message)
-            logger.Trace (sprintf "%O" ex)
-            NLog.LogManager.Flush()
-            1
+            0)

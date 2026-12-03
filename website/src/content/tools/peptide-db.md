@@ -44,7 +44,7 @@ These inputs are needed to execute the tool:
   - [AlignmentBasedQuantification](./alignment-based-quantification.md)
   - [ProteinInference](./protein-inference.md)
 
-- When a `<Name>.db` already exists in the output directory and the parameters stored inside it equal the parameter file, the tool reuses that database and only makes sure its index is present.
+- When a `<Name>.db` already exists in the output directory and the parameters stored inside it equal the parameter file, the tool reuses that database as it is.
 
 - The output directory also receives `PeptideDB_log.txt` and `PeptideDB_<Name>_log.txt`.
 
@@ -74,7 +74,7 @@ These inputs are needed to execute the tool:
 From the ProteomIQon repository root, build the library with `dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release`. Save the following as `generate-params.fsx` in that same directory and run `dotnet fsi generate-params.fsx`. The script writes the JSON file to the system temporary directory.
 
 ```fsharp
-#r "nuget: BioFSharp.Mz, 0.2.3"
+#r "nuget: BioFSharp.Mz, 0.2.4"
 #r "nuget: Newtonsoft.Json, 13.0.4"
 #r "./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"
 

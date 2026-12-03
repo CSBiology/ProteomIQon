@@ -397,7 +397,7 @@ module PeptideSpectrumMatchingTIMs =
         let rows = Array.append (makeRows targets 1) (makeRows decoys -1)
         if rows.Length = 0 then NoHits, [||] else Rows rows.Length, rows
 
-    /// Loads the peptide table once for all runs. The index holds monoisotopic fragment masses,
+    /// Loads the peptide table. The index holds monoisotopic fragment masses,
     /// so a database with average masses is refused.
     let prepareTable (processParams: PeptideSpectrumMatchingTIMsParams) (cn: System.Data.SQLite.SQLiteConnection) (log: string -> unit) =
         let sdbParams = SearchDB.getSDBParamsByCn cn
@@ -483,8 +483,7 @@ module PeptideSpectrumMatchingTIMs =
         | Some b -> Array.sub attempt.Histogram 0 (b + 2)
         | None -> Array.zeroCreate 1
 
-    /// One run between the passes. Every run is searched on its own thread, so nothing in here
-    /// is shared with another run.
+    /// One run between the passes.
     type Run =
         {
             Path         : string
@@ -499,7 +498,7 @@ module PeptideSpectrumMatchingTIMs =
             /// spectra are not kept. Released before the final pass.
             mutable Kept : ProcessedSpectrum[]
             Scratch      : Scratch
-            /// The result file, opened when every run of the group has opened, null before.
+            /// The result file, opened once the headers are read, null before.
             mutable Writer : StreamWriter
             Stopwatch    : Diagnostics.Stopwatch
             /// Time spent per phase of this run, see Profile.
@@ -712,27 +711,22 @@ module PeptideSpectrumMatchingTIMs =
             let output = Path.GetFullPath(Path.Combine(outputDir, Path.GetFileNameWithoutExtension path + ".psm"))
             if not (seen.Add output) then invalidArg "paths" (sprintf "Inputs would overwrite the same output: %s" output)
 
-    /// Searches the given runs together and writes <run>.psm for each of them into the output
-    /// directory. The fragment index is built in slices, every slice once, and the runs are
-    /// searched against it side by side, each on one thread. The memory of a call is one slice
-    /// plus what the runs keep between the slices. The ceiling of the index is the highest
-    /// peptide mass any precursor window of the runs reaches unless one is given, in which case
-    /// a value below that bound is warned about.
-    let private scoreRunsWithPeakReader read (processParams: PeptideSpectrumMatchingTIMsParams) (outputDir: string) (log: string -> unit) (maxFragmentMass: float) (slices: int) (keepSpectra: bool)
-                  (sdbParams: SearchDB.SearchDbParams) (table: PeptideTable) (paths: string[]) =
+    /// Searches one run and writes <run>.psm into the output directory. The fragment index is
+    /// built in slices, every slice once, and the run is searched against it. The memory of a
+    /// call is one slice plus what the run keeps between the slices. The ceiling of the index is
+    /// the highest peptide mass any precursor window of the run reaches unless one is given, in
+    /// which case a value below that bound is warned about.
+    let private scoreRunWithPeakReader read (processParams: PeptideSpectrumMatchingTIMsParams) (outputDir: string) (log: string -> unit) (maxFragmentMass: float) (slices: int) (keepSpectra: bool)
+                  (sdbParams: SearchDB.SearchDbParams) (table: PeptideTable) (path: string) =
         validateParameters processParams maxFragmentMass slices
-        validateOutputPaths outputDir paths
         let settings = toSearchSettings processParams
         let classic = toClassicScoring processParams sdbParams table
         let fallbackCharges = Array.ofList processParams.FallbackChargeStates
         let maxFragments = 2 * table.MaxLength
-        let workers = max 1 paths.Length
-        // every run that opened is closed again when anything in the group fails
-        let opened : Run[] = Array.zeroCreate paths.Length
+        let run = openRun processParams outputDir fallbackCharges keepSpectra path
         try
-            Threading.Tasks.Parallel.For(0, paths.Length, fun i -> opened.[i] <- openRun processParams outputDir fallbackCharges keepSpectra paths.[i]) |> ignore
-            let runs = opened
-            let reach = runs |> Array.map (runCeiling settings fallbackCharges) |> Array.fold max 0.
+            let log = run.Log
+            let reach = runCeiling settings fallbackCharges run
             let ceiling =
                 let bound =
                     if maxFragmentMass > 0. then
@@ -742,17 +736,15 @@ module PeptideSpectrumMatchingTIMs =
                     else reach + 1.
                 min bound (table.Mass.[table.Count - 1] + 1.)
             if not (Double.IsFinite ceiling) || ceiling <= 0. then failwithf "The fragment mass ceiling %g Da is not a mass." ceiling
-            log (sprintf "Fragment mass ceiling %.1f Da, the precursor windows reach %.1f Da." ceiling reach)
-            runs |> Array.iter (fun run -> run.Log (sprintf "Fragment mass ceiling %.1f Da, the precursor windows of the runs searched together reach %.1f Da." ceiling reach))
+            log (sprintf "Fragment mass ceiling %.1f Da, the precursor windows of the run reach %.1f Da." ceiling reach)
             if ceiling / processParams.FragmentIndexBinWidth > float (Int32.MaxValue - 2) then
                 invalidArg "FragmentIndexBinWidth" "Too many fragment bins."
-            runs |> Array.iter (openWriter outputDir)
+            openWriter outputDir run
             let precursorMasses =
                 seq {
-                    for run in runs do
-                        for header in run.Headers do
-                            for charge in chargesOf fallbackCharges header do
-                                yield (header.PrecursorMz - protonMass) * float charge
+                    for header in run.Headers do
+                        for charge in chargesOf fallbackCharges header do
+                            yield (header.PrecursorMz - protonMass) * float charge
                 }
             let eligible = reachableRanks settings table precursorMasses
             log (sprintf "Indexing %i of %i peptide ranks reached by the input precursor windows." (eligible |> Array.sumBy (fun x -> if x then 1 else 0)) table.Count)
@@ -760,27 +752,24 @@ module PeptideSpectrumMatchingTIMs =
             for slice = 0 to slices - 1 do
                 let rankLo, rankHi = boundaries.[slice], boundaries.[slice + 1]
                 log (sprintf "Slice %i of %i: ranks %i to %i." (slice + 1) slices rankLo rankHi)
-                let index = buildFragmentIndexFor eligible table processParams.FragmentIndexBinWidth ceiling workers rankLo rankHi log
+                let index = buildFragmentIndexFor eligible table processParams.FragmentIndexBinWidth ceiling rankLo rankHi log
                 log "Building the fragment index of the decoys."
-                let decoyIndex = buildDecoyFragmentIndexFor eligible table processParams.FragmentIndexBinWidth ceiling workers rankLo rankHi log
-                runs |> Array.Parallel.iter (searchSliceWith read settings table fallbackCharges maxFragments index decoyIndex rankLo rankHi slice)
-                log (sprintf "Slice %i of %i searched." (slice + 1) slices)
+                let decoyIndex = buildDecoyFragmentIndexFor eligible table processParams.FragmentIndexBinWidth ceiling rankLo rankHi log
+                searchSliceWith read settings table fallbackCharges maxFragments index decoyIndex rankLo rankHi slice run
                 GC.Collect()
-            runs |> Array.iter (fun run -> run.Kept <- null)
-            runs |> Array.Parallel.iter (finishRunWith read settings classic table fallbackCharges)
+            run.Kept <- null
+            finishRunWith read settings classic table fallbackCharges run
         finally
-            for run in opened do
-                if not (isNull (box run)) then
-                    try closeRun run
-                    with ex -> log (sprintf "Failed to close run %s: %A" run.Path ex)
+            try closeRun run
+            with ex -> log (sprintf "Failed to close run %s: %A" run.Path ex)
 
     /// Optional additional centroid merging, independent of the matching tolerance.
-    let scoreRunsWithMobilityTolerance mobilityMergePpm processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table paths =
+    let scoreRunWithMobilityTolerance mobilityMergePpm processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table path =
         validateMobilityMergePpm mobilityMergePpm
         log (sprintf "Summing mobility peaks within each stored spectrum; additional m/z merge tolerance %g ppm (0 = exact m/z)." mobilityMergePpm)
-        scoreRunsWithPeakReader (readMs2SpectrumWithTolerance mobilityMergePpm) processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table paths
+        scoreRunWithPeakReader (readMs2SpectrumWithTolerance mobilityMergePpm) processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table path
 
     /// Mobility summation cannot be disabled. Without an explicit override, use the
     /// fragment matching tolerance of this run as the m/z cluster width.
-    let scoreRuns processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table paths =
-        scoreRunsWithMobilityTolerance processParams.FragmentTolerancePPM processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table paths
+    let scoreRun processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table path =
+        scoreRunWithMobilityTolerance processParams.FragmentTolerancePPM processParams outputDir log maxFragmentMass slices keepSpectra sdbParams table path

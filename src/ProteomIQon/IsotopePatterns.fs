@@ -125,17 +125,12 @@ module IsotopePatterns =
 
     /// Writes the isotope patterns that the table IsotopePattern of the peptide data base in the file dbPath lacks for the (sequence, global modification, charge) ions: for the global
     /// modification of the ion, or for both if the data base has isotopic modifications (ions that differ only in the global modification are computed once). The patterns are looked up
-    /// and computed without a write lock and inserted in one transaction. If none is missing nothing is written, except the index on (Sequence, GlobalMod) if the data base lacks it.
+    /// and computed without a write lock and inserted in one transaction. If none is missing nothing is written.
     /// Ions whose look up or pattern fails are skipped and counted in the log. A failure to read or write the data base is a warning; the tools reading it compute what is missing.
     let store (logger: NLog.Logger) (dbPath: string) (ions: (string*int*int)[]) =
         try
             use cn = new SQLiteConnection(sprintf "Data Source=%s;Version=3;FailIfMissing=True;Default Timeout=600;BusyTimeout=600000" dbPath)
             cn.Open()
-            let hasIndex =
-                use cmd = new SQLiteCommand("SELECT COUNT(*) FROM sqlite_master WHERE type='index' AND name='SequenceAndGlobalModIndex'", cn)
-                Convert.ToInt32 (cmd.ExecuteScalar()) > 0
-            if not hasIndex then
-                Db.SQLiteQuery.setIndexOnModSequenceAndGlobalMod cn |> ignore
             let sdbParams = getSDBParamsByCn cn
             let lookUp = getThreadSafePeptideLookUpFromFileBySequenceAndGMod cn sdbParams
             let labelled = not sdbParams.IsotopicMod.IsEmpty

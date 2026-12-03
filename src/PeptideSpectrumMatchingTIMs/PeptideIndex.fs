@@ -3,7 +3,6 @@ namespace ProteomIQon
 open System
 open System.Collections.Generic
 open System.Data.SQLite
-open System.Threading.Tasks
 open BioFSharp
 open BioFSharp.Mz
 
@@ -322,19 +321,17 @@ module PeptideIndex =
     let sliceBoundaries table slices binWidth maxFragmentMass =
         sliceBoundariesFor null table slices binWidth maxFragmentMass
 
-    /// Builds the fragment index of the peptides with ranks rankLo to rankHi - 1 with the given
-    /// number of workers. The b and y ions that the given function writes, fragmentMasses for
-    /// the targets or decoyFragmentMasses for the decoys, are binned by neutral mass. Entries
-    /// inside a bin end up in peptide rank order because every worker owns a contiguous rank
-    /// range and processes it in order, and the workers write to disjoint offsets inside every bin.
-    let buildFragmentIndexWith (fragmentMasses: PeptideTable -> int -> float[] -> int) (eligible: bool[]) (table: PeptideTable) (binWidth: float) (maxFragmentMass: float) (workers: int) (rankLo: int) (rankHi: int) (log: string -> unit) =
+    /// Builds the fragment index of the peptides with ranks rankLo to rankHi - 1. The b and y
+    /// ions that the given function writes, fragmentMasses for the targets or
+    /// decoyFragmentMasses for the decoys, are binned by neutral mass. One pass counts the
+    /// entries of every bin and a second pass writes them behind the bin's start, so the entries
+    /// inside a bin are in peptide rank order.
+    let buildFragmentIndexWith (fragmentMasses: PeptideTable -> int -> float[] -> int) (eligible: bool[]) (table: PeptideTable) (binWidth: float) (maxFragmentMass: float) (rankLo: int) (rankHi: int) (log: string -> unit) =
         let binCount = binCountOf binWidth maxFragmentMass
-        let workers = max 1 (min workers 64)
         let bufferSize = 2 * max 1 table.MaxLength
-        let span = int64 (rankHi - rankLo)
-        let rankOfWorker = Array.init (workers + 1) (fun w -> rankLo + int (span * int64 w / int64 workers))
         let binOf (mass: float) = binOf binWidth binCount mass
-        let visit (rank: int) (buffer: float[]) (f: int -> int -> unit) =
+        let buffer = Array.zeroCreate<float> bufferSize
+        let visit (rank: int) (f: int -> int -> unit) =
             let count = if isNull eligible || eligible.[rank] then fragmentMasses table rank buffer else 0
             let half = count / 2
             for i = 0 to half - 1 do
@@ -342,14 +339,11 @@ module PeptideIndex =
                 if b >= 0 then f b rank
                 let y = binOf buffer.[half + i]
                 if y >= 0 then f y (rank ||| YFlag)
-        log (sprintf "Counting fragments in %i bins with %i workers." binCount workers)
-        let counts = Array.init workers (fun _ -> Array.zeroCreate<int> binCount)
-        Parallel.For(0, workers, fun w ->
-            let buffer = Array.zeroCreate<float> bufferSize
-            let c = counts.[w]
-            for rank = rankOfWorker.[w] to rankOfWorker.[w + 1] - 1 do
-                visit rank buffer (fun b _ -> c.[b] <- c.[b] + 1)) |> ignore
-        let binTotal = Array.init binCount (fun b -> counts |> Array.sumBy (fun c -> int64 c.[b]))
+        log (sprintf "Counting fragments in %i bins." binCount)
+        let counts = Array.zeroCreate<int> binCount
+        for rank = rankLo to rankHi - 1 do
+            visit rank (fun b _ -> counts.[b] <- counts.[b] + 1)
+        let binTotal = counts |> Array.map int64
         let total = Array.sum binTotal
         log (sprintf "%i fragment entries (%.2f GB)." total (float total * 4. / 1e9))
         // Bins are grouped into chunks so that no chunk exceeds the array length limit.
@@ -368,20 +362,12 @@ module PeptideIndex =
             |> Array.sortBy fst
             |> Array.map (fun (_, bins) -> bins |> Array.sumBy snd |> int)
         let chunks = chunkSizes |> Array.map (fun n -> Array.zeroCreate<int> n)
-        // Worker w writes the entries of bin b behind the entries of the workers before it,
-        // running sums over the workers in one pass per bin.
-        let workerOffset = Array.init workers (fun _ -> Array.zeroCreate<int> binCount)
-        for b = 0 to binCount - 1 do
-            for w = 0 to workers - 1 do
-                workerOffset.[w].[b] <- (if w = 0 then binLocal.[b] else workerOffset.[w - 1].[b] + counts.[w - 1].[b])
+        let cursor = Array.copy binLocal
         log "Filling fragment bins."
-        Parallel.For(0, workers, fun w ->
-            let buffer = Array.zeroCreate<float> bufferSize
-            let cursor = workerOffset.[w]
-            for rank = rankOfWorker.[w] to rankOfWorker.[w + 1] - 1 do
-                visit rank buffer (fun b entry ->
-                    chunks.[binChunk.[b]].[cursor.[b]] <- entry
-                    cursor.[b] <- cursor.[b] + 1)) |> ignore
+        for rank = rankLo to rankHi - 1 do
+            visit rank (fun b entry ->
+                chunks.[binChunk.[b]].[cursor.[b]] <- entry
+                cursor.[b] <- cursor.[b] + 1)
         log (sprintf "Fragment index ready: %i chunks." chunks.Length)
         {
             BinWidth = binWidth
@@ -394,18 +380,18 @@ module PeptideIndex =
         }
 
     /// The fragment index of the targets.
-    let buildFragmentIndexFor eligible table binWidth maxFragmentMass workers rankLo rankHi log =
-        buildFragmentIndexWith fragmentMasses eligible table binWidth maxFragmentMass workers rankLo rankHi log
+    let buildFragmentIndexFor eligible table binWidth maxFragmentMass rankLo rankHi log =
+        buildFragmentIndexWith fragmentMasses eligible table binWidth maxFragmentMass rankLo rankHi log
 
     /// The fragment index of the decoys, with the same bins and rank order as the one of the targets.
-    let buildDecoyFragmentIndexFor eligible table binWidth maxFragmentMass workers rankLo rankHi log =
-        buildFragmentIndexWith decoyFragmentMasses eligible table binWidth maxFragmentMass workers rankLo rankHi log
+    let buildDecoyFragmentIndexFor eligible table binWidth maxFragmentMass rankLo rankHi log =
+        buildFragmentIndexWith decoyFragmentMasses eligible table binWidth maxFragmentMass rankLo rankHi log
 
-    let buildFragmentIndex table binWidth maxFragmentMass workers rankLo rankHi log =
-        buildFragmentIndexFor null table binWidth maxFragmentMass workers rankLo rankHi log
+    let buildFragmentIndex table binWidth maxFragmentMass rankLo rankHi log =
+        buildFragmentIndexFor null table binWidth maxFragmentMass rankLo rankHi log
 
-    let buildDecoyFragmentIndex table binWidth maxFragmentMass workers rankLo rankHi log =
-        buildDecoyFragmentIndexFor null table binWidth maxFragmentMass workers rankLo rankHi log
+    let buildDecoyFragmentIndex table binWidth maxFragmentMass rankLo rankHi log =
+        buildDecoyFragmentIndexFor null table binWidth maxFragmentMass rankLo rankHi log
 
     /// First position in [lo, hi) of the chunk whose rank is at least the given rank.
     let lowerBound (chunk: int[]) (lo: int) (hi: int) (rank: int) =

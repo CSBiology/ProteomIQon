@@ -29,6 +29,6 @@ module CLIArgumentParsing =
                 | Mobility_Merge_Ppm _  -> "m/z cluster width for mandatory within-spectrum mobility summation. Defaults to FragmentTolerancePPM from the search parameters (normally 20 ppm). Override for the instrument's accuracy. Uses summed intensity and intensity-weighted m/z. 0 sums exact coordinates and does not disable summation."
                 | Slices _              -> "Number of slices the fragment index is built and searched in, one after the other. More slices need less memory and one more pass over the spectra each. Default 1."
                 | Max_Fragment_Mass _   -> "Highest neutral fragment mass that enters the index, in Dalton. Without it the ceiling is the highest precursor window including isotope errors and tolerance, plus 1 Da. A lower value saves memory and is warned about when it is below that bound."
-                | Parallelism_Level _   -> "Number of files searched together, one search thread per file. Default 1."
+                | Parallelism_Level _   -> "Number of files searched at the same time, each in its own process with its own fragment index. Default 1."
                 | Log_Level _           -> "Set the log level."
                 | Verbosity_Level _     -> "Set the verbosity level."

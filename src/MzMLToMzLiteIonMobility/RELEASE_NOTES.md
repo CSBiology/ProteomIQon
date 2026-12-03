@@ -1,3 +1,8 @@
+#### 0.1.1 - Wednesday, December 2, 2026
+* Update BioFSharp.Mz to 0.2.4
+* Convert every file in its own process, at most -c at a time. When a file fails, the other files are still converted and the tool exits with an error at the end
+* Use the workstation garbage collector
+
 #### 0.1.0 - Monday, November 16, 2026
 * Convert faster with the same mzlite files and use MzIO 0.1.8, MzIO.Processing 0.1.8, MzIO.SQL 0.1.10 and MzIO.MzML 0.1.11 (faster JSON)
 * Update BioFSharp.Mz to 0.2.2
