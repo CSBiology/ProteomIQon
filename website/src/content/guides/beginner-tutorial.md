@@ -390,57 +390,6 @@ PSMBasedQuantification uses the identified peptide ion's `m/z` and MS/MS retenti
 
 The **fitted chromatographic peak area** is reported as the peptide ion quantity.
 
-<figure class="beginner-scientific-figure beginner-chromatogram-figure" aria-labelledby="chromatogram-title chromatogram-description">
-
-<figcaption class="beginner-scientific-figure-caption">
-
-<strong id="chromatogram-title">Schematic chromatographic peak</strong>
-
-<span id="chromatogram-description">The fitted peak area represents peptide ion quantity; the apex marks maximum signal intensity.</span>
-
-</figcaption>
-
-<div class="beginner-scientific-figure-scroll">
-
-<svg viewBox="0 0 760 330" role="img" aria-labelledby="chromatogram-title chromatogram-description">
-
-<defs>
-
-<linearGradient id="chromatogram-area" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--teal)" stop-opacity=".42"></stop><stop offset="1" stop-color="var(--teal)" stop-opacity=".08"></stop></linearGradient>
-
-</defs>
-
-<line class="figure-axis" x1="76" y1="26" x2="76" y2="260"></line>
-
-<line class="figure-axis" x1="76" y1="260" x2="710" y2="260"></line>
-
-<path class="chromatogram-area" d="M110 260 C170 260 205 256 242 238 C290 214 305 91 366 67 C421 46 439 214 486 240 C531 264 597 260 679 260 L679 260 L110 260 Z"></path>
-
-<path class="chromatogram-curve" d="M110 260 C170 260 205 256 242 238 C290 214 305 91 366 67 C421 46 439 214 486 240 C531 264 597 260 679 260"></path>
-
-<line class="chromatogram-apex-guide" x1="366" y1="67" x2="366" y2="260"></line>
-
-<circle class="chromatogram-apex" cx="366" cy="67" r="6"></circle>
-
-<text class="figure-axis-label" x="28" y="145" transform="rotate(-90 28 145)" text-anchor="middle">Signal intensity</text>
-
-<text class="figure-axis-label" x="393" y="300" text-anchor="middle">Retention time</text>
-
-<text class="figure-annotation" x="424" y="100">peak apex</text>
-
-<text class="figure-annotation" x="424" y="119">maximum signal</text>
-
-<text class="figure-annotation" x="180" y="222">integrated peak area</text>
-
-<text class="figure-annotation" x="180" y="241">peptide ion quantity</text>
-
-</svg>
-
-</div>
-
-<div class="beginner-scientific-figure-note">Schematic — illustrative shape only; values do not represent an experimental measurement.</div>
-
-</figure>
 
 This quantity is based on the signal observed over a retention-time interval. It is different from the **peak apex**, which refers only to the intensity at the maximum of the chromatographic peak.
 

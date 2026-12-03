@@ -10,6 +10,7 @@ const entryPoints = [
 	{ number: '02', title: 'Install the pipeline', text: 'Set up the complete pipeline or install individual .NET tools from NuGet.', href: withBase('/guide/installation/'), tone: 'sky' },
 	{ number: '03', title: 'Get started', text: 'Find the first steps for running ProteomIQon as a beginner or advanced user.', href: withBase('/guide/getting-started/'), tone: 'green' },
 	{ number: '04', title: 'Find support', text: 'Report issues, contribute ideas or connect with the people behind the project.', href: withBase('/guide/help/'), tone: 'violet' },
+	{ number: '05', title: 'Learn more', text: 'Find related libraries, workflow platforms and citation information.', href: withBase('/guide/further-information/'), tone: 'orange' },
 ] as const;
 ---
 
@@ -25,7 +26,7 @@ const entryPoints = [
 			title="Overview."
 			id="entry-title"
 		/>
-		<nav class="documentation-entries grid grid-cols-4 gap-3 max-md:grid-cols-2 max-[520px]:grid-cols-1" aria-label="Documentation sections">
+		<nav class="documentation-entries grid grid-cols-5 gap-3 max-md:grid-cols-2 max-[520px]:grid-cols-1" aria-label="Documentation sections">
 			{entryPoints.map((entry) => <EntryCard {...entry} />)}
 		</nav>
 	</section>

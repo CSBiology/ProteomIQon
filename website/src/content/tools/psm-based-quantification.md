@@ -200,7 +200,7 @@ Alignment scores and associated q-values
      proteomiqon-psmbasedquantification -i path/to/run.mzlite -ii path/to/run.qpsm -d path/to/database.db -o path/to/output -p path/to/QuantificationParams.json
      ```
 
-3. **Running the tool for multiple runs, for three at the same time**
+3. **Running the tool for multiple runs, for three or more at the same time**
 
    ```sh
    proteomiqon-psmbasedquantification -i path/to/run1.mzlite path/to/run2.mzlite path/to/run3.mzlite -ii path/to/run1.qpsm path/to/run2.qpsm path/to/run3.qpsm -d path/to/database.db -o path/to/output -p path/to/QuantificationParams.json -c 3

@@ -159,7 +159,7 @@ The output folder also contains `PeptideSpectrumMatching_log.txt` and one `<run>
      proteomiqon-peptidespectrummatching -i path/to/run.mzlite -d path/to/AraTest.db -o path/to/output -p path/to/peptideSpectrumMatchingParams.json
      ```
 
-3. **Running the tool for multiple runs, for three at the same time**
+3. **Running the tool for multiple runs, for three or more at the same time**
 
    ```sh
    proteomiqon-peptidespectrummatching -i path/to/run1.mzlite path/to/run2.mzlite path/to/run3.mzlite -d path/to/AraTest.db -o path/to/output -p path/to/peptideSpectrumMatchingParams.json -c 3

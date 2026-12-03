@@ -149,11 +149,9 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .tool-pagination a { min-width: 0; padding-block: 8px; overflow-wrap: anywhere; }
   .tool-pagination small { font-size: .75rem; }
 
-  .content-column { padding: 32px 0 56px; }
   .legacy-content.prose { font-size: 1rem; line-height: 1.75; overflow-wrap: break-word; }
   .tool-legacy-content.prose { font-size: .96rem; }
-  .prose :is(img, video, iframe) { max-width: 100%; }
-  .prose img { height: auto; }
+  .prose :is(video, iframe) { max-width: 100%; }
   .prose pre { max-width: 100%; overflow-x: auto; font-size: .85rem; line-height: 1.7; }
   .prose :not(pre) > code { overflow-wrap: anywhere; }
   .prose pre code { white-space: pre; overflow-wrap: normal; word-break: normal; }
@@ -167,7 +165,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 }
 
 @media (max-width: 640px) {
-  .page-hero { padding: 40px 0 32px; }
   .page-hero h1 { font-size: clamp(2.25rem, 9vw, 3rem); line-height: 1.1; overflow-wrap: break-word; }
   .page-intro { font-size: 1rem; line-height: 1.7; }
   .legacy-content :is(h2, h3) { overflow-wrap: anywhere; }

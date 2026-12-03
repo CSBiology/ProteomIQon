@@ -143,12 +143,12 @@ h2 { font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 600; }
 .entry-label { margin-top: auto; color: var(--slate); font: .59rem var(--mono); letter-spacing: .07em; text-transform: uppercase; }
 
 /* Documentation pages */
-.page-hero { padding: 75px 0 70px; border-bottom: 1px solid var(--line); }
+.page-hero { padding-block: clamp(40px, 5.5vw, 75px) clamp(32px, 5vw, 70px); border-bottom: 1px solid var(--line); }
 .page-hero > div:first-child { flex: 1; min-width: 0; }
 .page-hero h1 { max-width: 100%; margin-bottom: 18px; font-size: clamp(3rem, 5.7vw, 5.4rem); }
 .page-subtitle { max-width: 620px; margin: -4px 0 8px; color: var(--navy); font-size: 1.08rem; font-weight: 600; letter-spacing: -.015em; }
 .compact-page-hero { align-items: end; }
-.content-column { width: min(880px, 100%); margin: 0 auto; padding: 48px 0 88px; }
+.content-column { width: min(880px, 100%); margin: 0 auto; padding-block: clamp(24px, 4vw, 48px) clamp(48px, 7vw, 88px); }
 .legacy-content { font-size: 1rem; }
 .legacy-section { position: relative; padding: 40px 0 48px 64px; border-bottom: 1px solid var(--line); }
 .legacy-section:first-child { padding-top: 0; }
@@ -264,7 +264,8 @@ h2 { font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 600; }
 
 @media (max-width: 900px) {
 	.site-header, .site-footer, .site-shell > main { width: min(100% - 32px, 640px); }
-	.home-hero, .page-hero { display: block; padding: 56px 0 48px; }
+	.home-hero { display: block; padding: 56px 0 48px; }
+	.page-hero { display: block; }
 	.hero-visual { position: relative; top: auto; right: auto; width: min(100%, 410px); margin: -10px auto 0; opacity: .34; transform: none; }
 	.stage-flow { min-width: 900px; }
 	.entry-section { padding: 76px 0 51px; }
@@ -777,15 +778,11 @@ h2 { font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 600; }
 
 .tool-legacy-content > p:has(> img:only-child) {
 	max-width: none;
-	margin-block: 1.6rem;
 }
 
-.tool-legacy-content > p:has(> img:only-child) > img {
-	display: block;
-	width: auto;
-	max-width: 100%;
-	height: auto;
-	margin-inline: auto;
+.tool-legacy-content img[src*="/PSM."] {
+	/* The PNG has 282px more transparent space on the left than on the right. */
+	translate: -10.35% 0;
 }
 
 .tool-legacy-content .tool-workflow-heading {
@@ -1100,7 +1097,7 @@ h2 { font-size: clamp(2rem, 3.8vw, 3.2rem); font-weight: 600; }
   display: block;
   width: 100%;
   max-width: 820px;
-  max-height: 560px;
+  max-height: min(560px, 65svh);
   height: auto;
   margin: 0 auto;
   object-fit: contain;

@@ -162,25 +162,24 @@ Model score, FDR and posterior error probability
 
 
 
-## Installing and executing the tool
+## Running the tool
 
-Install PSMStatistics as a .NET tool.
+1. **Installing**
 
-```sh
-dotnet tool install --global ProteomIQon.PSMStatistics
-```
+   Install the tool globally with the .NET CLI.
 
-Score a single run.
+   ```sh
+   dotnet tool install --global ProteomIQon.PSMStatistics
+   ```
+2. **Score a single run.**
+   ```sh
+   proteomiqon-psmstatistics -i path/to/run.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json
+   ```
 
-```sh
-proteomiqon-psmstatistics -i path/to/run.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json
-```
+3. **Several runs at once, three or more of them in parallel:**
 
-Several runs at once, three of them in parallel:
+   ```sh
+   proteomiqon-psmstatistics -i path/to/run1.psm path/to/run2.psm path/to/run3.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3 -dc
+   ```
 
-```sh
-proteomiqon-psmstatistics -i path/to/run1.psm path/to/run2.psm path/to/run3.psm -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3
-proteomiqon-psmstatistics -i path/to/psmFolder -d path/to/database.db -o path/to/output -p path/to/pSMStatisticsParams.json -c 3 -dc
-```
-
-List all flags with `proteomiqon-psmstatistics --help`.
+4. **List all flags with `proteomiqon-psmstatistics --help`.**
