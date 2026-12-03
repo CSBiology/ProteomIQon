@@ -33,6 +33,16 @@ a { color: inherit; }
 button, input { font: inherit; }
 .site-shell { min-height: 100vh; overflow: hidden; }
 .site-header, .site-footer, .site-shell > main { width: min(1180px, calc(100% - 48px)); margin: 0 auto; }
+html:has(.home-main) { scrollbar-gutter: stable both-edges; }
+.site-shell:has(> .home-main) { display: flex; flex-direction: column; min-height: 100dvh; }
+.site-shell > .home-main {
+	display: grid;
+	flex: 1 0 auto;
+	grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 3fr);
+}
+.home-overview { grid-row: 3; }
+.home-intro { padding-top: clamp(3rem, 9dvh, 7rem); }
+.home-intro h1 { font-size: clamp(3.4rem, 6.8vw, 6.25rem); }
 
 /* Shared chrome */
 .site-header { display: flex; align-items: center; justify-content: space-between; padding: 24px 0 20px; border-bottom: 1px solid var(--line); }

@@ -176,14 +176,12 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .tool-legacy-content > h2 { font-size: clamp(1.4rem, 6vw, 1.8rem); }
   .tool-legacy-content > h3 { font-size: 1.15rem; }
 
-  .home-intro { padding: 40px 0; }
-  .home-intro h1 { font-size: clamp(2.5rem, 10.5vw, 3.75rem) !important; }
+  .home-intro h1 { font-size: clamp(2.5rem, 10.5vw, 3.75rem); }
   .home-intro-actions a { min-height: 48px; max-width: calc(100% - 6px); font-size: .95rem; }
   .documentation-entries { grid-template-columns: minmax(0, 1fr); gap: 16px; }
   .documentation-entry { min-height: 0; padding: 20px; }
   .documentation-entry h3 { margin-top: 16px !important; }
   .documentation-entry p { font-size: 1rem; line-height: 1.65; }
-  .documentation-entry > span:last-child { font-size: .75rem; line-height: 1.5; }
 
   .pipeline-flow-scroll { overflow: visible; }
   .pipeline-flow { width: 100%; min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 22px; }
@@ -236,7 +234,6 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
 @media (min-width: 641px) and (max-height: 900px) {
   .home-intro {
-    padding-top: clamp(16px, 3vh, 30px);
     padding-bottom: clamp(16px, 3vh, 30px);
   }
 
