@@ -40,7 +40,7 @@
 </div></li>
 <li><div class="tool-step-copy">
 <p class="tool-step-heading"><strong>Process multiple runs</strong></p>
-<p>With <code>-c</code>, the tool handles groups of runs concurrently, using one thread per run and one shared index per group. Building the index uses one worker per run. A new group starts only after all runs in the current group finish; the default is <code>-c 1</code>.</p>
+<p>With <code>-c</code>, the tool searches that many runs at the same time, each in its own process with its own fragment index. The default is <code>-c 1</code>.</p>
 <p>The peptide database must contain <strong>monoisotopic masses</strong>. Classic rescoring accounts for much of the processing time, so increasing <code>ReportedHitsPerLabel</code> also increases runtime.</p>
 </div></li>
 </ol>
@@ -76,7 +76,7 @@
 </tr>
 <tr role="row">
 <td role="cell" data-label="Flag"><code>-c</code></td>
-<td role="cell" data-label="Meaning">Concurrent runs (one thread per run). Defaults to <code>1</code>.</td>
+<td role="cell" data-label="Meaning">Runs searched at the same time, each in its own process. Defaults to <code>1</code>.</td>
 <td role="cell" data-label="Comes from">—</td>
 </tr>
 <tr role="row">
@@ -371,7 +371,7 @@
 <p><strong>Downstream compatibility:</strong> <a href="/ProteomIQon/tools/psm-statistics/">PSMStatistics</a> reads it directly and uses <code>Hyperscore</code> and <code>Expectscore</code> when they are present. <a href="/ProteomIQon/tools/psm-based-quantification-tims/">PSMBasedQuantificationTIMs</a> reads the resulting <code>.qpsm</code> and retrieves ion mobility from the corresponding spectra in the <code>.mzlite</code> file.</p>
 </div></details><details id="parameter-generation" class="accordion tool-io-accordion tool-io-parameters"><summary class="accordion-header"><span class="accordion-icon" aria-hidden="true">CFG</span><span class="accordion-heading"><strong role="heading" aria-level="2">Parameter generation</strong><small>JSON and parameter-generation examples</small></span><span class="accordion-chevron" aria-hidden="true"></span></summary><div class="accordion-content">
 <p>From the ProteomIQon repository root, build the library with <code>dotnet build src/ProteomIQon/ProteomIQon.fsproj -c Release</code>. Save the following as <code>generate-params.fsx</code> in that same directory and run <code>dotnet fsi generate-params.fsx</code>. The script writes the JSON file to the system temporary directory.</p>
-<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="fsharp"><code><span class="line"><span style="color:#E1E4E8">#r </span><span style="color:#9ECBFF">"nuget: BioFSharp.Mz, 0.2.3"</span></span>
+<pre class="astro-code github-dark" style="background-color:#24292e;color:#e1e4e8; overflow-x: auto;" tabindex="0" data-language="fsharp"><code><span class="line"><span style="color:#E1E4E8">#r </span><span style="color:#9ECBFF">"nuget: BioFSharp.Mz, 0.2.4"</span></span>
 <span class="line"><span style="color:#E1E4E8">#r </span><span style="color:#9ECBFF">"nuget: Newtonsoft.Json, 13.0.4"</span></span>
 <span class="line"><span style="color:#E1E4E8">#r </span><span style="color:#9ECBFF">"./src/ProteomIQon/bin/Release/net10.0/ProteomIQon.dll"</span></span>
 <span class="line"></span>
