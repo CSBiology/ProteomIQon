@@ -18,7 +18,7 @@ This approach is for Linux and Windows suitable.
 
 ## Installation of Individual Tools
 
-To install individual tools of ProteomIQon you can use for example, Nuget.org [PeptideSpectrumMatching](https://www.nuget.org/packages/ProteomIQon.PeptideSpectrumMatching). Alternatively, you can install individual tools from the command line using the following command:
+To install individual tools of ProteomIQon you can use for example, Nuget.org  [PeptideSpectrumMatching](https://www.nuget.org/packages/ProteomIQon.PeptideSpectrumMatching). Alternatively, you can install individual tools from the command line using the following command:
 
 ```sh
 dotnet tool install --global ProteomIQon.[ToolName] --version [x.x.x]
@@ -29,3 +29,6 @@ This approach is for Linux and Windows suitable.
 ## Important to know
 
 Most of the ProteomIQon tools need a param file (in .JSON format) to run. The param file contains all the parameters for the tool. Detailed information about the single parameters can be found in the respective tool documentation. [ProteomIQon Tools](../tools/)
+
+## Good to know 
+If you want to contribute, for example making your own tool please refer to our [developer informations](../../../../README.md)

@@ -5,7 +5,7 @@ intro: "Understanding the ProteomIQon Pipeline"
 description: "A guided introduction to peptide identification, statistical validation, peptide ion quantification, and protein inference with ProteomIQon."
 order: 2
 ---
-
+**Author** Pauline Hans, Caroline Ott
 **Level:** Beginner  
 
 **Core tools:** [MzMLToMzLite](../tools/mzml-to-mzlite.md) · [PeptideDB](../tools/peptide-db.md) · [PeptideSpectrumMatching](../tools/peptide-spectrum-matching.md) · [PSMStatistics](../tools/psm-statistics.md) · [PSMBasedQuantification](../tools/psm-based-quantification.md) · [ProteinInference](../tools/protein-inference.md) · [LabeledProteinQuantification](../tools/labeled-protein-quantification.md) · [RatioLFQ](../tools/ratio-lfq.md) 

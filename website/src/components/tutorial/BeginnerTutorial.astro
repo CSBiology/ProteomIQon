@@ -1,6 +1,7 @@
 ---
 import '../../styles/beginner-tutorial.css';
 import { withBase } from '../../lib/site';
+import Button from '../ui/Button.astro';
 
 interface Props {
 	title: string;
@@ -15,6 +16,9 @@ const { title, intro } = Astro.props;
 		<div>
 			<h1 id="beginner-tutorial-title">{title}</h1>
 			<p class="beginner-tutorial-intro">{intro}</p>
+			<Button href={withBase('/guide/beginner-tutorial.md')} download="beginner-tutorial.md" variant="ghost" class="mt-6">
+				Download Tutorial
+			</Button>
 		</div>
 	</section>
 
