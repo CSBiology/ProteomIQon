@@ -1,4 +1,4 @@
-#### Unreleased
+#### 0.1.0 - Tuesday, November 24, 2026
 * Breaking: the tool reads the ion table of LabeledProteinQuantification with -i, writes RatioLFQ.txt and a log file into the directory given with -o and takes a parameter file with -p. The flags -pc, -rac and -rfc are removed.
 * Compute the ratios from the peptide ion table of LabeledProteinQuantification by comparing the runs pairwise over shared ions
 * Write a light to heavy ratio and an intensity per protein group and run
